@@ -78,7 +78,7 @@ const commands = {
     try {
       if (!flag("scheduled")) return void (await work(cfg(), { force: flag("force"), job: value("job") && number(value("job"), "--job"), max: value("max") ? number(value("max"), "--max") : undefined }));
       if (!breaker.start()) return; // quiet: this happens every hour until a person looks
-      const { startAt, code, failed } = await work(cfg(), { print: (t) => console.log(`${new Date().toISOString()} ${t}`) });
+      const { startAt, code, failed } = await work(cfg(), { hourly: true, print: (t) => console.log(`${new Date().toISOString()} ${t}`) });
       if (code === "sandbox" || failed) throw new Error("This hourly check did not work. The reason is above.");
       breaker.good(startAt);
     } catch (e) {

@@ -14,7 +14,7 @@ export function world(labels = ["request", "approved"]) {
   copyFileSync(join(here, "fake-gh.mjs"), join(bin, "gh")); chmodSync(join(bin, "gh"), 0o755);
   const cfg = join(root, "gitconfig");
   writeFileSync(cfg, `[user]\n name = Test\n email = test@example.invalid\n[init]\n defaultBranch = main\n[url "${root}/"]\n insteadOf = https://github.com/\n`);
-  const env0 = { ...process.env, PATH: `${bin}:${process.env.PATH}`, GIT_CONFIG_GLOBAL: cfg, GIT_CONFIG_NOSYSTEM: "1", FAKE_GH: join(root, "db.json"), TOKENHERO_CLAUDE: join(bin, "agent"), ANTHROPIC_API_KEY: "paid-key" };
+  const env0 = { ...process.env, PATH: `${bin}:${process.env.PATH}`, GIT_CONFIG_GLOBAL: cfg, GIT_CONFIG_NOSYSTEM: "1", FAKE_GH: join(root, "db.json"), TOKENHERO_CLAUDE: join(bin, "agent"), ANTHROPIC_API_KEY: "paid-key", CLAUDE_CONFIG_DIR: join(root, "claude") };
   const repo = (name, files) => {
     const w = join(root, "w-" + name.replace("/", "-")); for (const [p, t] of Object.entries(files)) { mkdirSync(join(w, p, ".."), { recursive: true }); writeFileSync(join(w, p), t); }
     const g = (...a) => { const r = spawnSync("git", a, { cwd: w, env: env0, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); };

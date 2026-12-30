@@ -30,9 +30,10 @@ test("the start time follows how much is spare and how the plan limits it", () =
   const start = (r, c = {}) => (r.windows[0].resetsAt - decide(r, { ...DEFAULTS, ...c }, NOW).startAt) / H;
   assert.ok(start(week(10, 140)) > start(week(70, 140)));
   const five = [{ name: "five_hour", used: 10, resetsAt: NOW + 2 * H }];
-  assert.equal(start(week(50, 140, five)), 22); // 40% spare is four five-hour blocks, plus two hours
+  assert.equal(start(week(50, 140, five)), 27); // 40% spare is five five-hour blocks, plus two hours
   assert.equal(start(week(50, 140), { start_hours: 6 }), 6);
   assert.equal(code(week(50, 10, [{ ...five[0], used: 97 }])), "short-window");
+  assert.equal(code(week(50, 10, [{ ...five[0], used: 80 }])), "short-window"); assert.equal(code(week(50, 10, [{ ...five[0], used: 79 }])), "go"); // the last part stays free for the donor
   assert.equal(code(week(50, 1, [{ ...five[0], used: 100 }])), "short-window"); // it resets after the week does
 });
 test("burn rate moves toward what was measured, and ignores a reset in between", () => {

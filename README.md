@@ -27,7 +27,7 @@ To let it look every hour whether your reset is close, and work only then:
 npx github:abe238/tokenhero-jobs setup --hourly
 ```
 
-It stops a job when 10% of your weekly allowance is left, uses only your plan and never an API key, and asks you before a pull request goes out. If your plan also has a five-hour limit, a job can use that up. The same command with `set reserve_pct 20` keeps more, `pause` means nothing new starts, and `remove` takes it off your computer. [What can happen on your computer](SAFETY.md) says exactly what a job can reach.
+It stops a job when 10% of your weekly allowance is left, uses only your plan and never an API key, and asks you before a pull request goes out. If your plan also has a five-hour limit, a job leaves the last 20% of it free. Hourly work waits until you have not used that agent on this Mac for 15 minutes, and hands its job back when you start again. It can't see you using your plan on the web, on your phone or on another computer. The same command with `set reserve_pct 20` keeps more, `pause` means nothing new starts, and `remove` takes it off your computer. [What can happen on your computer](SAFETY.md) says exactly what a job can reach.
 
 ## How a job goes
 
