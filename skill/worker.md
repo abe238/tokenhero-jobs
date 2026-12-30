@@ -11,6 +11,7 @@ Someone is giving you their spare usage to do one job for an open source project
 - Say what you ran and what you did not. Never say a person reviewed this.
 - Read the project's contribution guide, AGENTS.md and any policy on AI. If they don't allow this work, stop.
 - Write `plain` for someone who doesn't code: one or two short sentences on what happened and what it means for the people who asked. No file names.
+- Write about the software and the reported problem. Mention people only as far as the public issue does, in the words it uses for them, and never as victims, as poor or helpless, or as rescued by anyone. Say what is missing and from what: "no internet connection in the classroom". Never write that a fix helped or worked for someone: only they can say that.
 
 ## If kind is "build"
 

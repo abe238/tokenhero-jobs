@@ -11,8 +11,9 @@
   const load = () => {
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { window.dataLayer.push(arguments); };
+    gtag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" });
     gtag("js", new Date());
-    gtag("config", "G-YEX8G2Z3RL");
+    gtag("config", "G-YEX8G2Z3RL", { allow_google_signals: false, allow_ad_personalization_signals: false });
     const s = document.createElement("script");
     s.async = true;
     s.src = "https://www.googletagmanager.com/gtag/js?id=G-YEX8G2Z3RL";

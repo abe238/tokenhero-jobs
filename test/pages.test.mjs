@@ -22,7 +22,7 @@ scene("merges, releases and the public pages follow what the project did", (w) =
   run(); assert.equal(w.job().phase, "merged"); // v0.9 does not contain it
   d = w.read(); d.repos["maker/app"].releases.unshift({ tag_name: "v1.0", published_at: new Date(Date.now() + 2e6).toISOString(), html_url: "r1" }); d.repos["maker/app"].contains = { "v1.0": true }; w.write(d);
   run(); assert.equal(w.job().released.tag, "v1.0"); const events = w.read().repos["hero/jobs"].issues[7].log.length; run(); assert.equal(w.read().repos["hero/jobs"].issues[7].log.length, events);
-  const html = readFileSync(join(w.root, "site/t/7/index.html"), "utf8"); assert.match(html, /5 of 6/); assert.match(html, /Did it help\?/); assert.ok(existsSync(join(w.root, "site/d/ann/index.html")));
+  const html = readFileSync(join(w.root, "site/t/7/index.html"), "utf8"); assert.match(html, /5 of 6/); assert.match(html, /Did it work for you\?/); assert.ok(existsSync(join(w.root, "site/d/ann/index.html")));
 });
 scene("someone else's merged pull request can't be passed off as the job's", (w) => {
   for (const [who, a] of [["ann", "good"], ["bob"], ["cy"]]) w.th(who, ["run"], { FAKE_AGENT: a }); w.th("ann", ["send", "7"]);

@@ -30,4 +30,4 @@ Run it as `node ~/.tokenhero/app/bin/tokenhero.mjs COMMAND`. If that file is mis
 2. Never send a pull request the user has not read and approved, and never change `send` to `auto` unless they ask for exactly that.
 3. Don't do a job yourself outside the program. The claim, the tests and the public record would be missing.
 4. Don't work around a "no". If it says the reset is far away, the usage is kept, or the plan is used up, that is the answer.
-5. Lead with the result in plain words: what was fixed, for whom, and what it waits for. Link the job's page.
+5. Lead with the result in plain words: what was fixed, who asked for it, and what it waits for. Merged, released and confirmed by the people who asked are three separate facts. Never say it helped someone before they say so. Link the job's page.

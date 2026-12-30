@@ -16,7 +16,7 @@ with sync_playwright() as p:
     c,h=ctx(b); g=c.new_page(); errs=[]; g.on('pageerror',lambda e:errs.append(str(e))); g.goto(U); g.wait_for_timeout(200)
     print('asked first, nothing loaded:',g.locator('.visits').count()==1,h==[])
     g.click('.visits [value=no]'); g.reload(); g.wait_for_timeout(200); print('no is remembered:',g.locator('.visits').count()==0,h==[])
-    g.click('[data-visits]'); g.click('.visits [value=yes]'); g.wait_for_timeout(200); print('changed to yes, loads once:',len(h)==1); g.reload(); g.wait_for_timeout(200); print('yes is remembered:',len(h)==2,g.locator('.visits').count()==0)
+    g.click('[data-visits]'); g.click('.visits [value=yes]'); g.wait_for_timeout(200); print('changed to yes, loads once:',len(h)==1); ad=g.evaluate("JSON.stringify([...dataLayer].map(x=>[...x]).filter(x=>x[0]!='js'))"); print('ads off before counting:',ad.index('"ad_storage":"denied"')<ad.index('"config"') and '"allow_google_signals":false' in ad); g.reload(); g.wait_for_timeout(200); print('yes is remembered:',len(h)==2,g.locator('.visits').count()==0)
     g.evaluate("document.cookie='_ga=1; path=/'"); g.click('[data-visits]'); g.click('.visits [value=no]'); g.wait_for_timeout(400); print('back to no, cookies gone:',len(h)==2,'_ga' not in g.evaluate('document.cookie'),errs)
     c,h=ctx(b,js="Object.defineProperty(navigator,'globalPrivacyControl',{get:()=>true});"); g=c.new_page(); g.goto(U); g.wait_for_timeout(200); print('privacy signal, not asked, not loaded:',g.locator('.visits').count()==0,h==[],g.locator('[data-visits]').is_hidden())
     c,h=ctx(b,390); g=c.new_page(); g.goto(U); g.wait_for_timeout(200); print('phone overflow',g.evaluate('document.documentElement.scrollWidth-innerWidth'))

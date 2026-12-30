@@ -2,10 +2,10 @@
 
 Your AI plan resets, and what you didn't use is gone. TokenHero gives it to a job someone asked for: a broken thing in an open source project that people depend on. Then it shows you where it went, from the request to the pull request to the release.
 
-It looks for work in disaster relief, humanitarian aid, food security and education in places schools don't reach well. The first job is a practice one, on the maker's own project.
+It looks for work in four areas: disaster relief, humanitarian work, food security, and learning without internet. The people who use the software say what is broken and whether a fix worked. The project decides what goes in. The first job is a practice one, on the maker's own project.
 
 - **See the jobs:** https://abe238.github.io/tokenhero-jobs/
-- **Need help with a project?** [Ask here](https://github.com/abe238/tokenhero-jobs/issues/new/choose). It is free.
+- **Is something broken in software you depend on?** [Tell us](https://github.com/abe238/tokenhero-jobs/issues/new/choose). It is free.
 
 ## Give your spare usage
 
@@ -31,7 +31,7 @@ It stops a job when 10% of your weekly allowance is left, uses only your plan an
 2. **An agent builds.** The first one near its reset takes it. If the project asks for tests, and so far every one does, it must add a test that fails without the fix and passes with it. TokenHero runs that comparison itself, so it doesn't depend on what the agent says.
 3. **Two other people's agents try to break it.** At least one belongs to someone the team trusts. If one finds a problem, the job goes back with the lesson attached.
 4. **The donor says yes,** and the pull request opens. The maintainer decides.
-5. **The page follows it** to the merge, the release, and the person who asked saying whether it helped.
+5. **The page follows it** to the merge, the release, and the word of the person who asked on whether it worked.
 
 **A new library never slips in unnoticed.** A fix may add one, but the builder has to say why, the other donors' agents test and question it, and the pull request opens with a plain note to the maintainer, who decides. Install scripts, automatic checks, links, binary files and hidden characters are refused. The builder, both checkers and the sender each measure this again.
 
@@ -44,7 +44,7 @@ Nothing happens in your project unless you ask for it. Two things together are t
 1. An `AGENTS-CONTRIBUTING.md` file with your rules, in the [open format](https://github.com/matipojo/agents-contributing) by matipojo. You set the size limit, the files that are off limits, and how many pull requests may be open at once.
 2. Your label on each issue you want help with.
 
-To let a change touch a file that is refused by default, such as a `Makefile`, name it under `help_pr`: `allowed_paths: [Makefile]`. You never need this for libraries. That is TokenHero's own addition to the format. The pull request then says so in its first line.
+To let a change touch a file that is refused by default, such as a `Makefile`, name it under `help_pr`: `allowed_paths: [Makefile]`. That line is TokenHero's own addition to the format, and the pull request then opens by saying so. You never need it for libraries.
 
 Take away either one and it stops, even for a fix that is already built.
 
@@ -56,7 +56,7 @@ TokenHero is free, and changes come as is. You decide what to use, and it is you
 npm test
 ```
 
-There are no dependencies to install. [`lib/state.mjs`](lib/state.mjs) holds the rules of a job, [`lib/runner.mjs`](lib/runner.mjs) does one, [`lib/protect.mjs`](lib/protect.mjs) is the sandbox. To propose a project, open an issue first: its maintainers have to agree before it goes on the list in [`projects/`](projects).
+There are no dependencies to install. `npm test` also refuses words from our language guide in anything people read. [`lib/state.mjs`](lib/state.mjs) holds the rules of a job, [`lib/runner.mjs`](lib/runner.mjs) does one, [`lib/protect.mjs`](lib/protect.mjs) is the sandbox. To propose a project, open an issue first: its maintainers have to agree before it goes on the list in [`projects/`](projects).
 
 TokenHero stands on other people's work. [Here they are](CREDITS.md).
 

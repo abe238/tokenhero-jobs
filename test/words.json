@@ -1,0 +1,19 @@
+{"from":"language/guide.json in abe238/tokenhero, updated 2026-12-30","words":[
+["victims", "survivors, people affected by (the flood). For people who died, \"people who died\". A person's own choice wins", "\\bvictims?\\b"],
+["a village, the villagers, remote villages (as scenery)", "the team, clinic, school or place by name; \"the health team\"", "\\bvillag(e|es|ers?)\\b"],
+["beneficiaries, recipients", "the people who use it, the health team, project participants", "\\b(beneficiar(y|ies)|aid recipients?)\\b"],
+["heroes, saviors, angels (for anyone)", "donors, maintainers, reviewers", "\\b(hero(es|ic)?|saviou?rs?)\\b"],
+["we help the poor, saving lives, changing lives", "we work with, we support, the fix lets the team (do X)", "\\b(sav(e|es|ed|ing)|chang(e|es|ed|ing)|transform(s|ed|ing)?) (their )?lives\\b"],
+["empower, give a voice to the voiceless", "say what people can now do; \"we listened to\"", "\\b(empower\\w*|voiceless)\\b"],
+["the poor, poor people, the needy, people in need, the less fortunate", "people living in poverty, or the exact fact: people on less than $X a day", "\\b(the poor|poor (people|communities|countries|families)|the needy|people in need|less fortunate)\\b"],
+["vulnerable, underserved, marginalized, hard to reach, at-risk (alone)", "name the cause: \"without a clinic within a day's walk\", \"underserved by mobile networks\"", "\\b(vulnerable|under-?served|under-?privileged|marginali[sz]ed|hard-to-reach|at-risk)\\b"],
+["third world, developing countries, the global south", "the country's name; \"lower-income countries\" if income is the point", "\\b(third[- ]world|developing (countr(y|ies)|world|nations?)|under-?developed|global south)\\b"],
+["in the field, on the ground, beneficiaries on the ground", "in (place), with the team in (place)", "\\b(in the field|on the ground|field visits?)\\b"],
+["natural disaster", "disaster; or the hazard: flood, earthquake, storm", "\\bnatural disasters?\\b"],
+["target group, target communities", "the people this is for, the people we work with", "\\btarget (groups?|populations?|communit(y|ies))\\b"],
+["fight, combat, war on (poverty, hunger)", "work to end, reduce, address", "\\b(fight(ing)?|combat(ing|ting)?|war on) (global )?(poverty|hunger|disease)\\b"],
+["capacity building, train the locals", "sharing knowledge, learning together", "\\b(capacity[- ]building|the locals)\\b"],
+["illegal immigrants, refugee crisis", "undocumented migrants, people seeking asylum, people forced to flee", "\\b(illegal (im)?migrants?|(refugee|migrant|migration) crisis)\\b"],
+["the disabled, suffers from, wheelchair-bound", "people with disabilities, has, uses a wheelchair", "\\b(the disabled|the elderly|wheelchair-bound|suffer(s|ing)? from)\\b"],
+["helpless, desperate, forgotten, hopeless", "the fact itself", "\\b(helpless|desperate|hopeless|forgotten (people|communities|places))\\b"]
+]}

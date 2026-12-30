@@ -1,14 +1,14 @@
-name: Ask for help
-description: Something is broken in an open source project you depend on.
+name: Report a problem in software you use
+description: Something is broken in an open source project your team depends on.
 title: "What should work, in a few words"
 labels: [request]
 body:
   - type: markdown
     attributes:
-      value: Everything here is public. Please leave out names, health details and anything else private.
+      value: Everything here is public. You know the problem best, so your words are what we go by. Please leave out names, photos, health details and anything else private. You don't need to tell a personal story.
   - type: input
     id: who
-    attributes: { label: "Who needs this?", description: "Your organization, or the people it affects." }
+    attributes: { label: "Who runs into it?", description: "The team or group, in the words they use for themselves. Name your organization only if you want it public." }
     validations: { required: true }
   - type: textarea
     id: problem
@@ -19,11 +19,11 @@ body:
     attributes: { label: "How many people does it affect?", description: "A guess is fine." }
   - type: textarea
     id: done
-    attributes: { label: "How will you know it is fixed?" }
+    attributes: { label: "How will you know it is fixed?", description: "You decide what fixed means. We will ask you whether it worked." }
     validations: { required: true }
   - type: input
     id: issue
-    attributes: { label: "Issue in the project", description: "Link to the matching issue on GitHub. Leave empty if there is none, and we will help.", placeholder: "https://github.com/owner/project/issues/123" }
+    attributes: { label: "Issue in the project", description: "Link to the matching issue on GitHub. Leave empty if there is none, and we will look for it with you.", placeholder: "https://github.com/owner/project/issues/123" }
   - type: checkboxes
     id: terms
     attributes:
