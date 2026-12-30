@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { decide, learnBurn } from "../lib/decide.mjs";
-import { fromClaudeStream, fromClock, fromCodexSession } from "../lib/usage.mjs";
+import { fromClaudeStream, fromCodexSession } from "../lib/usage.mjs";
 import { DEFAULTS, configProblems } from "../lib/config.mjs";
 import { decode, encode, fold } from "../lib/state.mjs";
 import { outOfBounds, parseConsent, rulesFrom } from "../lib/project.mjs";
@@ -25,7 +25,6 @@ test("when to spend: near the reset, with something to spare, and never money", 
   assert.equal(code({ ...week(50, 10), refused: true }), "limit");
   assert.equal(code(week(50, 10), { paused: true }), "paused");
   assert.equal(code(week(50, 10), { window: "one_day" }), "no-window");
-  assert.equal(code(week(null, 10)), "go");
 });
 test("the start time follows how much is spare and how the plan limits it", () => {
   const start = (r, c = {}) => (r.windows[0].resetsAt - decide(r, { ...DEFAULTS, ...c }, NOW).startAt) / H;
@@ -34,16 +33,12 @@ test("the start time follows how much is spare and how the plan limits it", () =
   assert.equal(start(week(50, 140, five)), 22); // 40% spare is four five-hour blocks, plus two hours
   assert.equal(start(week(50, 140), { start_hours: 6 }), 6);
   assert.equal(code(week(50, 10, [{ ...five[0], used: 97 }])), "short-window");
-});
-test("a daily allowance works too", () => {
-  const r = fromClock({ every: "day", at: "00:00" }, NOW);
-  assert.equal(r.windows[0].name, "one_day"); assert.ok(r.windows[0].resetsAt > NOW && r.windows[0].resetsAt <= NOW + 25 * H);
-  const w = fromClock({ every: "week", day: "tuesday", at: "09:00" }, NOW); assert.equal(new Date(w.windows[0].resetsAt).getDay(), 2); assert.ok(w.windows[0].resetsAt - NOW <= 7 * 24 * H);
-  assert.throws(() => fromClock({ every: "week", day: "someday" }, NOW));
+  assert.equal(code(week(50, 1, [{ ...five[0], used: 100 }])), "short-window"); // it resets after the week does
 });
 test("burn rate moves toward what was measured, and ignores a reset in between", () => {
   assert.equal(learnBurn(DEFAULTS, week(10, 9), week(20, 9), 60), 5.8);
   assert.equal(learnBurn(DEFAULTS, week(90, 1), week(2, 168), 60), 4);
+  assert.equal(learnBurn({ ...DEFAULTS, burn_pct_per_hour: 100 }, week(10, 9), week(80, 9), 5), 100);
 });
 test("reads what Claude Code and Codex really print", () => {
   const c = fromClaudeStream('noise\n{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1799136000,"rateLimitType":"seven_day","isUsingOverage":false,"unifiedWindows":{"seven_day":{"utilization":0.08,"resetsAt":1799136000,"status":"allowed"}}}}');
@@ -73,6 +68,8 @@ test("a job goes from asked to helped", () => {
   assert.deepEqual(phases, ["building", "checking", "checking", "checking", "checking", "ready", "sent", "merged", "released", "helped"]);
   assert.equal(fold(issue(), c, at(61)).helped.note, "Friday report works");
   assert.deepEqual(fold(issue(), [...c].reverse(), at(61)), fold(issue(), c, at(61)));
+  const early = [...c.slice(0, 8), say("nora", "/helped early", 45), say("abe", { type: "in-release", tag: "v1", url: "u" }, 50, team)]; // she tried it before the release
+  assert.equal(fold(issue(), early, at(61)).phase, "helped"); assert.equal(fold(issue(), early, at(61)).released.tag, "v1");
 });
 test("only one of two simultaneous claims wins", () => {
   const s = fold(issue(), [claim("ann", "1", 0), claim("bob", "2", 0)], at(1));

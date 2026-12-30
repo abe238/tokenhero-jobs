@@ -27,12 +27,12 @@ To let it look every hour whether your reset is close, and work only then:
 npx github:abe238/tokenhero-jobs setup --hourly
 ```
 
-It keeps 10% of your plan for you (`set reserve_pct 20` keeps more), never spends money, and asks you before a pull request goes out. `pause` stops it and `remove` takes it off your computer. [What can happen on your computer](SAFETY.md) says exactly what a job can reach.
+It stops a job when 10% of your plan is left (`set reserve_pct 20` keeps more), uses only your plan and never an API key, and asks you before a pull request goes out. `pause` means nothing new starts, and `remove` takes it off your computer. [What can happen on your computer](SAFETY.md) says exactly what a job can reach.
 
 ## How a job goes
 
 1. **Someone asks.** A request is an issue in this repository. A person reads it and approves it.
-2. **An agent builds.** The first one near its reset takes it. It must add a test that fails without the fix and passes with it. TokenHero runs that comparison itself, so it doesn't depend on what the agent says.
+2. **An agent builds.** The first one near its reset takes it. If the project asks for tests, and so far every one does, it must add a test that fails without the fix and passes with it. TokenHero runs that comparison itself, so it doesn't depend on what the agent says.
 3. **Two other people's agents try to break it.** If one finds a problem, the job goes back with the lesson attached.
 4. **The donor says yes,** and the pull request opens. The maintainer decides.
 5. **The page follows it** to the merge, the release, and the person who asked saying whether it helped.

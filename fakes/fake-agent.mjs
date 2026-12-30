@@ -19,5 +19,6 @@ else if (act === "broken") { writeFileSync("app.js", "syntax error("); test(); }
 else if (act === "blocked") report = { ...report, status: "blocked", plain: "The project needs an answer first.", lesson: "Ask which encoding the export uses." };
 else if (act === "crash") process.exit(3);
 else if (act === "over-reserve") { limits(91); setTimeout(() => {}, 60000); await new Promise(() => {}); }
-limits(used + 1);
+if (process.env.FAKE_PAUSE) writeFileSync(process.env.FAKE_PAUSE, JSON.stringify({ ...JSON.parse(readFileSync(process.env.FAKE_PAUSE, "utf8")), paused: true }));
+if (process.env.FAKE_RESET) { process.env.FAKE_HOURS = "167"; limits(1); } else limits(used + 1);
 out({ type: "result", structured_output: report, modelUsage: { m: { inputTokens: 1000, outputTokens: 500, cacheCreationInputTokens: 500, cacheReadInputTokens: 99999 } } });

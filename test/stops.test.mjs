@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BIN, scene } from "../fakes/world.mjs";
 
@@ -10,7 +11,7 @@ scene("the next agent gets the lesson from a failed check", (w) => {
   const seen = join(w.root, "s.json"); w.th("cy", ["run"], { FAKE_AGENT: "good", FAKE_SEEN: seen }); assert.match(JSON.parse(readFileSync(seen)).job.lessons[0], /empty names/); assert.equal(w.job().phase, "checking");
 });
 scene("nothing starts when it should not", (w) => {
-  assert.match(w.th("ann", ["run"], { FAKE_HOURS: 140 }).out, /in case you still need it/); assert.match(w.th("ann", ["run", "--force"], { FAKE_USED: 93 }).out, /you keep/); assert.match(w.th("ann", ["run", "--force"], { FAKE_PAID: "1" }).out, /never spends money/);
+  assert.match(w.th("ann", ["run"], { FAKE_HOURS: 140 }).out, /in case you still need it/); assert.match(w.th("ann", ["run", "--force"], { FAKE_USED: 93 }).out, /you keep/); assert.match(w.th("ann", ["run", "--force"], { FAKE_PAID: "1" }).out, /cost money/);
   w.th("ann", ["pause"]); assert.match(w.th("ann", ["run", "--force"]).out, /paused/); assert.equal(w.read().repos["hero/jobs"].issues[7].log.length, 0);
 });
 scene("a maintainer who takes back the label, or has enough, gets nothing", (w) => {
@@ -20,4 +21,27 @@ scene("a maintainer who takes back the label, or has enough, gets nothing", (w) 
 scene("two donors at once: one works, one steps aside", (w) => {
   const d = w.read(); d.before_comment = { body: 'x <!-- tokenhero {"type":"claim","kind":"build","run":"zz","hours":3,"agent":"codex"} -->', user: { login: "bob" }, author_association: "NONE" }; w.write(d);
   const r = w.th("ann", ["run"], { FAKE_AGENT: "good" }); assert.match(r.out, /took it first/); assert.equal(w.job().lease.by, "bob"); assert.ok(!existsSync(join(w.root, "ann/app.git")));
+});
+scene("a pause during a job stops the next one, and so does a new allowance", (w) => {
+  const config = join(w.root, "home-ann/config.json");
+  assert.match(w.th("ann", ["run"], { FAKE_AGENT: "good", FAKE_PAUSE: config }).out, /paused TokenHero, so it stops/);
+  assert.match(w.th("bob", ["run"], { FAKE_AGENT: "good", FAKE_RESET: "1" }).out, /allowance has reset/); assert.equal(w.job().checks.length, 1);
+});
+scene("Codex is stopped at the reserve too, and an old reading is not trusted", (w) => {
+  const home = join(w.root, "home-ann"), codex = join(w.root, "codex"), days = join(codex, "sessions"); for (const d of [home, days]) mkdirSync(d, { recursive: true });
+  writeFileSync(join(home, "config.json"), JSON.stringify({ jobs_repo: "hero/jobs", agent: "codex", max_job_minutes: 1 }));
+  const say = (used) => JSON.stringify({ payload: { rate_limits: { primary: { used_percent: used, window_minutes: 10080, resets_at: Math.floor(Date.now() / 1000) + 18000 } } } });
+  const old = join(days, "rollout-old.jsonl"); writeFileSync(old, say(40)); utimesSync(old, new Date(Date.now() - 72e5), new Date(Date.now() - 72e5));
+  const bin = join(w.root, "bin/codex"), env = { TOKENHERO_CODEX: bin, CODEX_HOME: codex, TOKENHERO_POLL_MS: "200" };
+  writeFileSync(bin, "#!/bin/sh\nexit 1\n", { mode: 0o755 }); assert.match(w.th("ann", ["run"], env).out, /did not report how much/); assert.equal(w.job().timeline.length, 1);
+  writeFileSync(bin, `#!/bin/sh\ncase "$*" in *--output-schema*) echo '{"type":"thread.started","thread_id":"t-1"}'; echo '${say(96)}' > "$CODEX_HOME/sessions/rollout-t-1.jsonl"; sleep 50;; *) echo '${say(50)}' > "$CODEX_HOME/sessions/rollout-now.jsonl";; esac\n`, { mode: 0o755 });
+  const t = Date.now(), r = w.th("ann", ["run"], env); assert.match(r.out, /donor keeps/); assert.ok(Date.now() - t < 30_000); assert.equal(w.job().phase, "open");
+});
+scene("a lock left empty by a crash does not block work for good", (w) => {
+  const home = join(w.root, "home-ann"), f = join(home, "running.pid"); mkdirSync(home, { recursive: true }); writeFileSync(f, "");
+  assert.match(w.th("ann", ["run"]).out, /already working/); utimesSync(f, new Date(Date.now() - 6e4), new Date(Date.now() - 6e4)); assert.match(w.th("ann", ["run"], { FAKE_HOURS: 140 }).out, /in case you still need it/);
+});
+scene("a build whose branch is gone goes back to the queue", (w) => {
+  w.th("ann", ["run"], { FAKE_AGENT: "good" }); const g = join(w.root, "ann/app.git"), b = w.job().build.branch; spawnSync("git", ["-C", g, "update-ref", "-d", `refs/heads/${b}`]);
+  w.th("bob", ["run"], { FAKE_AGENT: "good" }); assert.equal(w.job().phase, "open"); assert.match(w.job().lessons[0].text, /no longer holds/);
 });

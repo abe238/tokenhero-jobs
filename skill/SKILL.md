@@ -22,7 +22,7 @@ Run it as `node ~/.tokenhero/app/bin/tokenhero.mjs COMMAND`. If that file is mis
 
 ## Rules
 
-1. `run` starts a separate agent and can take up to an hour. Run it in the background and tell the user what it said at the end.
+1. `run` starts a separate agent and can take an hour or more, because it may do several jobs. Run it in the background and tell the user what it said at the end.
 2. Never send a pull request the user has not read and approved, and never change `send` to `auto` unless they ask for exactly that.
 3. Don't do a job yourself outside the program. The claim, the tests and the public record would be missing.
 4. Don't work around a "no". If it says the reset is far away, the usage is kept, or the plan is used up, that is the answer.
