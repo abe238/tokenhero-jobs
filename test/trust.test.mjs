@@ -67,6 +67,10 @@ scene("a request too long to lock whole is not approved", (w) => {
   const d = w.read(), i = d.repos["hero/jobs"].issues[7]; i.body = i.body.replace("### Who needs this?\n\n", "### Who needs this?\n\n" + "long ".repeat(700)); assert.ok(i.body.length > 3000); w.write(d);
   assert.match(w.th("hero", ["approve", "7"]).out, /too long to lock whole/); assert.equal(w.job().phase, "requested");
 }, ["request"]);
+scene("the next builder gets the change that was turned down, unless it breaks the rules", (w) => {
+  const seen = join(w.root, "seen.json"), keep = join(w.root, "previous.diff"); w.th("ann", ["run"], { FAKE_AGENT: "good" }); w.th("bob", ["run", "--max", "1"], { FAKE_AGENT: "reject" }); assert.equal(w.job().phase, "open");
+  w.th("cy", ["run", "--max", "1"], { FAKE_AGENT: "good", FAKE_SEEN: seen, FAKE_COPY: keep }); assert.equal(JSON.parse(readFileSync(seen, "utf8")).job.previous_change, "$TMPDIR/previous.diff"); assert.match(readFileSync(keep, "utf8"), /^diff --git a\/app\.js/m); assert.equal(w.job().phase, "checking");
+});
 scene("one comment can't stop anyone's work", (w) => {
   const deep = '{"type":"claim","proof":' + '{"proof":'.repeat(6000) + "1" + "}".repeat(6001); say(w, "eve", 99, `<!-- tokenhero ${deep} -->`); assert.equal(w.job().phase, "open");
   const d = w.read(), jobs = d.repos["hero/jobs"].issues; jobs[6] = { ...jobs[7], number: 6, log: [null] }; w.write(d);

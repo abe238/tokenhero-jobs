@@ -14,7 +14,7 @@ Someone is giving you their spare usage to do one job for an open source project
 
 ## If kind is "build"
 
-1. Read `lessons` first. They are what earlier attempts learned.
+1. Read `lessons` first. They are what earlier attempts learned. If `previous_change` names a file, it holds the last attempt, which the checkers turned down for the reasons in `lessons`. Read it as critically as they did. If its approach is sound, start with `git apply` and repair every point. If not, start over.
 2. Reproduce the problem. Add a test to the project's existing tests that fails because of it.
 3. Make the smallest change that fixes the cause. Match the project's style. Stay under `rules.max_lines` changed lines and away from `rules.forbidden`. `rules.never` lists what TokenHero refuses by itself. If the fix needs one of those, report "blocked" and name the file the maintainer would have to allow.
 4. Run the project's test command, `project.test`. It must pass.
