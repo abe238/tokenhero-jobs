@@ -6,7 +6,7 @@ Your AI plan resets, and what you didn't use is gone. TokenHero gives it to a jo
 
 It looks for work in four areas: disaster relief, humanitarian work, food security, and learning without internet. The people who use the software say what is broken and whether a fix worked. The project decides what goes in.
 
-- **See the jobs:** https://abe238.github.io/tokenhero-jobs/
+- **See the jobs:** https://jobs.tokenhero.org/
 
 ## What it does with the usage
 

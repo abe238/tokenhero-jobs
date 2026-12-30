@@ -1,13 +1,12 @@
 // Visit counting (Google Analytics). Nothing loads before the visitor says yes. Only on the live site, and nobody is asked
 // when the browser sends Global Privacy Control or Do Not Track, or is driven by automation: that is a no.
 (() => {
-  if (!/(^|\.)tokenhero\.org$|^abe238\.github\.io$/.test(location.hostname)) return;
+  if (!/(^|\.)tokenhero\.org$/.test(location.hostname)) return;
   if (navigator.webdriver || navigator.globalPrivacyControl || navigator.doNotTrack === "1") return;
   const KEY = "tokenhero-visits"; // "yes" or "no", the same name as on tokenhero.org
-  // On tokenhero.org and names below it a cookie carries the answer, so it is asked once. A browser keeps github.io's answer apart.
-  const own = /(^|\.)tokenhero\.org$/.test(location.hostname);
-  const read = () => { const c = document.cookie.match(new RegExp(`(?:^|; )${KEY}=(yes|no)`)); if (c) return c[1]; try { return localStorage.getItem(KEY); } catch { return null; } };
-  const keep = (v) => { try { localStorage.setItem(KEY, v); } catch {} if (own) document.cookie = `${KEY}=${v}; domain=tokenhero.org; path=/; max-age=15552000; secure; samesite=lax`; };
+  // One cookie for tokenhero.org and names below it, for 180 days, so people are asked once and the last answer counts everywhere.
+  const read = () => document.cookie.match(new RegExp(`(?:^|; )${KEY}=(yes|no)`))?.[1] ?? null;
+  const keep = (v) => { document.cookie = `${KEY}=${v}; domain=tokenhero.org; path=/; max-age=15552000; secure; samesite=lax`; };
   const load = () => {
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { window.dataLayer.push(arguments); };
