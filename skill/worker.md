@@ -32,4 +32,4 @@ You did not write this change. Try to prove it wrong. The change is the differen
 3. TokenHero already ran the tests; the result is in `proof`. Don't fix anything.
 4. Report:
    - `pass`: true only if you would be comfortable putting this in front of a busy maintainer.
-   - `findings`: each real problem, with how to reproduce it. Say which ones made you fail it. Leave out matters of taste.
+   - `findings`: up to five real problems, the worst first, each in one or two sentences with how to reproduce it. Leave out what is fine, what you didn't check and matters of taste. If there is nothing, leave it empty.

@@ -57,3 +57,4 @@ footer .wrap { display: grid; gap: .5rem; }
 footer a { color: var(--link-dark); }
 footer :focus-visible { outline-color: var(--white); }
 @media (min-width: 52rem) { .lead { grid-template-columns: 1.6fr 1fr; gap: 4rem; } .ring { justify-self: end; } }
+summary { cursor: pointer; width: fit-content; min-height: 1.75rem; color: var(--link); text-decoration: underline; text-underline-offset: .18em; }
