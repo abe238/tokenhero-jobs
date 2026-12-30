@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { gitState, guardAgent } from "../lib/protect.mjs";
+import { gitState, guardAgent, nestedRepo } from "../lib/protect.mjs";
 import { sh } from "../lib/work.mjs";
 
 const mac = { skip: process.platform !== "darwin" };
@@ -25,6 +25,11 @@ test("it can't write outside the job, or change git's settings", mac, () => {
   const before = gitState(repo);
   for (const c of [`echo x > ${home}/new`, "echo x > /private/tmp/th-out", "echo x > .git/hooks/post-checkout", "git config core.fsmonitor evil", "mv .git gone"]) assert.ok(!sh(c, repo).ok, c);
   assert.equal(gitState(repo), before); assert.ok(!existsSync(join(home, "new")));
+});
+test("a repository hidden inside the project is noticed before git looks into it", () => {
+  const d = mkdtempSync(join(tmpdir(), "th-nest-")), g = (dir, ...a) => assert.equal(spawnSync("git", ["-C", dir, "-c", "user.name=T", "-c", "user.email=t@example.invalid", ...a]).status, 0, a.join(" "));
+  try { const sub = join(d, "sub"); mkdirSync(sub); g(d, "init", "-q"); g(sub, "init", "-q"); g(sub, "commit", "-q", "--allow-empty", "-m", "x"); assert.equal(nestedRepo(d), null); g(d, "add", "sub"); assert.equal(nestedRepo(d), "sub"); }
+  finally { rmSync(d, { recursive: true, force: true }); }
 });
 test("it can't reach the keychain, other apps or the donor's logins", mac, () => {
   for (const c of ["security find-generic-password -s 'gh:github.com'", "security find-internet-password -s github.com", "osascript -e 'tell application \"Finder\" to get name of startup disk'", "open -a Calculator", "launchctl submit -l org.tokenhero.canary -- /usr/bin/true", "pbpaste | grep -q .", "gh auth token"]) assert.ok(!sh(c, repo).ok, c);
