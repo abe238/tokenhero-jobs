@@ -2,6 +2,8 @@
 
 Your AI plan resets, and what you didn't use is gone. TokenHero gives it to a job someone asked for: a broken thing in an open source project that people depend on. Then it shows you where it went, from the request to the pull request to the release.
 
+It looks for work in disaster relief, humanitarian aid, food security and education in places schools don't reach well. The first job is a practice one, on the maker's own project.
+
 - **See the jobs:** https://abe238.github.io/tokenhero-jobs/
 - **Need help with a project?** [Ask here](https://github.com/abe238/tokenhero-jobs/issues/new/choose). It is free.
 
