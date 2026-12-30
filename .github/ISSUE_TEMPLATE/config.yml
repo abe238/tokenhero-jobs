@@ -1,0 +1,2 @@
+# Requests are closed during the first run. To open them, move later/request.yml here and set "requests" to true in tokenhero.json.
+blank_issues_enabled: false

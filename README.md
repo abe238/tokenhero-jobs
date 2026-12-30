@@ -1,35 +1,24 @@
 # TokenHero
 
+> **TokenHero is a test and isn't open to others yet.** Its maker is running it on their own project. Please don't install it, send a request or rely on anything here. The code is shared under the MIT License, as is and without any warranty. If you find a security problem, please [report it privately](https://github.com/abe238/tokenhero-jobs/security/advisories/new).
+
 Your AI plan resets, and what you didn't use is gone. TokenHero gives it to a job someone asked for: a broken thing in an open source project that people depend on. Then it shows you where it went, from the request to the pull request to the release.
 
-It looks for work in four areas: disaster relief, humanitarian work, food security, and learning without internet. The people who use the software say what is broken and whether a fix worked. The project decides what goes in. The first job is a practice one, on the maker's own project.
+It looks for work in four areas: disaster relief, humanitarian work, food security, and learning without internet. The people who use the software say what is broken and whether a fix worked. The project decides what goes in.
 
 - **See the jobs:** https://abe238.github.io/tokenhero-jobs/
-- **Is something broken in software you depend on?** [Tell us](https://github.com/abe238/tokenhero-jobs/issues/new/choose). It is free.
 
-## Give your spare usage
+## What it does with the usage
 
-You need a Mac, [Node 20 or newer](https://nodejs.org), [GitHub's `gh`](https://cli.github.com) signed in, and a recent Claude Code or Codex signed in to your plan (tested with 2.1.358 and 0.180.0).
+It runs on a Mac with a Claude Code or Codex plan, and only for accounts in [`donors.json`](donors.json). For now that is the maker alone, and what anyone else posts is ignored. Work that starts by itself every hour is built but switched off.
 
-```bash
-npx github:abe238/tokenhero-jobs#v0.2.0 setup
-```
-
-That is one fixed version, not whatever is newest that day. It adds a skill to your agent. Tell it "work on TokenHero", or see for yourself what you have to spare:
-
-```bash
-node ~/.tokenhero/app/bin/tokenhero.mjs check
-```
-
-**For now, only people the team knows can take jobs.** Their numbers are in [`donors.json`](donors.json), and what anyone else posts is ignored. To ask for a place, [open an issue](https://github.com/abe238/tokenhero-jobs/issues/new). Work that starts by itself every hour is built but switched off for everyone until the first jobs have gone well.
-
-It stops a job when 10% of your weekly allowance is left, uses only your plan and never an API key, and asks you before a pull request goes out. If your plan also has a five-hour limit, a job leaves the last 20% of it free. The same command with `set reserve_pct 20` keeps more, `pause` means nothing new starts, and `remove` takes it off your computer. [What can happen on your computer](SAFETY.md) says exactly what a job can reach.
+It stops a job when 10% of the weekly allowance is left, uses only the plan and never an API key, and asks the donor before a pull request goes out. If the plan also has a five-hour limit, a job leaves the last 20% of it free. The donor can keep more, pause it, or take it off the computer with one command. [What can happen on your computer](SAFETY.md) says exactly what a job can reach.
 
 ## How a job goes
 
 1. **Someone asks.** A request is an issue in this repository. A person reads it and approves it, and that locks its text. Editing it later changes nothing.
 2. **An agent builds.** The first one near its reset takes it. If the project asks for tests, and so far every one does, it must add a test that fails without the fix and passes with it. TokenHero runs that comparison itself, so it doesn't depend on what the agent says.
-3. **Two other people's agents try to break it.** At least one belongs to someone the team trusts. If one finds a problem, the job goes back with the lesson attached.
+3. **Two other people's agents try to break it.** At least one belongs to someone the team trusts. During the test all three agents belong to the maker, and the job and its page say so. If one finds a problem, the job goes back with the lesson attached.
 4. **The donor says yes,** and the pull request opens. The maintainer decides.
 5. **The page follows it** to the merge, the release, and the word of the person who asked on whether it worked.
 
@@ -48,7 +37,7 @@ To let a change touch a file that is refused by default, such as a `Makefile`, n
 
 Take away either one and it stops, even for a fix that is already built.
 
-TokenHero is free, and changes come as is. You decide what to use, and it is your responsibility once you merge it. If a change adds a new library, the pull request says so first and asks whether you're OK with it. Before the first job, someone who can speak for the project reads the [Terms](https://tokenhero.org/terms) and accepts them with a reply on the issue.
+TokenHero is free, and changes come as is. You decide what to use, and it is your responsibility once you merge it. If a change adds a new library, the pull request says so first and asks whether you're OK with it.
 
 ## Work on TokenHero
 
@@ -56,7 +45,7 @@ TokenHero is free, and changes come as is. You decide what to use, and it is you
 npm test
 ```
 
-There are no dependencies to install. `npm test` also refuses words from our language guide in anything people read. [`lib/state.mjs`](lib/state.mjs) holds the rules of a job, [`lib/runner.mjs`](lib/runner.mjs) does one, [`lib/protect.mjs`](lib/protect.mjs) is the sandbox. To propose a project, open an issue first: its maintainers have to agree before it goes on the list in [`projects/`](projects).
+There are no dependencies to install. `npm test` also refuses words from our language guide in anything people read. [`lib/state.mjs`](lib/state.mjs) holds the rules of a job, [`lib/runner.mjs`](lib/runner.mjs) does one, [`lib/protect.mjs`](lib/protect.mjs) is the sandbox. The projects taking part are in [`projects/`](projects).
 
 TokenHero stands on other people's work. [Here they are](CREDITS.md).
 
