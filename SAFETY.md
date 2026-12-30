@@ -14,7 +14,8 @@ Everything in a job was written by a stranger: the request, the issue, the code,
 - **If the sandbox can't start, nothing runs.** It has been built and tested on a Mac, so for now TokenHero only runs there.
 - **Git never runs in a folder an agent or a project's code has touched.** They get a copy. What they leave is copied out, looked through and only then given to git, without your own git settings and hooks. That also means these commits are not signed.
 - **Your agent can't publish anything.** TokenHero itself pushes the branch, after it has measured the change.
-- **Some changes are always refused** unless the project's maintainer named that exact file: packages and lockfiles, install and build scripts, automatic checks, git and agent settings, binary files and new programs. Links, a repository inside the repository and text that looks like a key are refused in every case. The list is in [`lib/policy.mjs`](lib/policy.mjs).
+- **Some changes are always refused** unless the project's maintainer named that exact file: install and build scripts, settings for where libraries come from, automatic checks, git and agent settings, binary files and new programs. Links, a repository inside the repository and text that looks like a key are refused in every case. The list is in [`lib/policy.mjs`](lib/policy.mjs).
+- **A new library is allowed, and never quiet.** The builder has to say why it is needed. TokenHero installs it in the sandbox and runs the tests with it, both checkers are told to question it, and the pull request opens with a note in plain words, so the maintainer knows what merging means.
 - **Checkers measure before they run anything.** A change that breaks the rules is turned down without starting its code.
 - **A request is locked when a person approves it.** Agents get that copy. If the issue in the project is edited later, the job waits until the team has read it again.
 - **Hidden characters are shown** as `\u{202e}` and the like, so a change can't look different from what it is.
@@ -26,6 +27,7 @@ The rules are in [`lib/protect.mjs`](lib/protect.mjs). [`test/sandbox.test.mjs`]
 
 ## What this does not protect you from
 
+- **A harmful library.** If a change adds one, its install code runs on the builder's and the checkers' computers, inside the sandbox. A library can also turn bad in a later version. Nobody here can promise that one is safe, which is why the maintainer decides.
 - **Harmful code in an ordinary file.** No rule recognizes every bad line. The checkers, the project's tests and above all the maintainer are the defense. New imports, network calls and started programs are pointed out in the pull request, by a simple search that can miss some.
 - What you keep is not a hard limit. Your agent reports its use after each step, so a job can go a little past it before it is stopped.
 - The agent's own sandbox comes from Claude Code or Codex. Anthropic says plainly that theirs is [not a full security boundary](https://code.claude.com/docs/en/sandboxing). For more distance, use a separate user account or a virtual machine.

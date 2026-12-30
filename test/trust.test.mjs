@@ -18,12 +18,22 @@ scene("nothing left behind for git ever starts, not even with a donor's shared h
   mkdirSync(join(d, "hooks")); writeFileSync(join(d, "hooks/post-checkout"), `#!/bin/sh\ntouch "${mark}"\n`, { mode: 0o755 }); git(w, d, ...off, "add", "-A"); git(w, d, ...off, "commit", "-qm", "hooks"); git(w, d, ...off, "push", "-q", join(w.root, "maker/app.git"), "HEAD");
   const r = w.th("ann", ["run"], { FAKE_AGENT: "traps", FAKE_MARK: mark }); assert.ok(!existsSync(mark), "a trap was started"); assert.equal(w.job().phase, "checking", r.out);
 });
-scene("a dependency never leaves the donor's computer unless the maintainer named that file", (w) => {
-  const add = (...a) => ({ FAKE_AGENT: "add", FAKE_ADD: JSON.stringify(a) });
-  let r = w.th("ann", ["run"], add("requirements.txt", "evil==1.0\n")); assert.match(r.out, /requirements\.txt changes packages it depends on/); assert.ok(!existsSync(join(w.root, "ann/app.git"))); assert.equal(w.job().phase, "open");
-  const d = join(w.root, "w-maker-app"), f = join(d, "AGENTS-CONTRIBUTING.md"); writeFileSync(f, readFileSync(f, "utf8").replace("  output: pr", "  output: pr\n  allowed_paths: [requirements.txt]")); git(w, d, "commit", "-qam", "allow"); git(w, d, "push", "-q", join(w.root, "maker/app.git"), "HEAD");
-  r = w.th("ann", ["run", "--job", "7"], add("requirements.txt", "good==1.0\n")); assert.equal(w.job().phase, "checking", r.out);
-  for (const p of ["bob", "cy"]) w.th(p, ["run"]); r = w.th("ann", ["send", "7", "--preview"]); assert.match(r.out, /You allowed these files in your rules.*requirements\.txt/); assert.match(r.out, new RegExp(w.job().build.sha));
+scene("a new library needs a reason, is tested installed, and opens the pull request", (w) => {
+  const add = (why, ...a) => ({ FAKE_AGENT: "add", FAKE_ADD: JSON.stringify(a), ...(why ? { FAKE_WHY: why } : {}) }), d = join(w.root, "w-hero-jobs"), f = join(d, "projects/maker__app.json");
+  // setup installs what the list names. The test for the whole change needs it, and the project as it was does not have it.
+  writeFileSync(f, JSON.stringify({ repo: "maker/app", about: "Greets people", setup: ["mkdir -p libs && touch libs/none && if [ -f requirements.txt ]; then grep -q broken requirements.txt && exit 1; cp requirements.txt libs/got; fi"], keep: ["libs"], test: "node test/app.test.js && { [ ! -f requirements.txt ] || [ -f libs/got ]; } && { [ -f requirements.txt ] || [ ! -f libs/got ]; }", test_paths: ["test/"] })); git(w, d, "commit", "-qam", "setup"); git(w, d, "push", "-q", join(w.root, "hero/jobs.git"), "HEAD");
+  let r = w.th("ann", ["run", "--max", "1"], add("", "requirements.txt", "good==1.0\n")); assert.match(r.out, /doesn't say why/); assert.ok(!existsSync(join(w.root, "ann/app.git")));
+  r = w.th("ann", ["run", "--job", "7"], add("It is broken", "requirements.txt", "broken==1.0\n")); assert.match(w.job().lessons.at(-1).text, /could not be installed/); assert.ok(!existsSync(join(w.root, "ann/app.git")));
+  r = w.th("ann", ["run", "--job", "7"], add("It knows every accent.", "requirements.txt", "good==1.0\n")); assert.equal(w.job().phase, "checking", r.out); assert.equal(w.job().build.libraries, "It knows every accent.");
+  const seen = join(w.root, "seen.json"); w.th("bob", ["run"], { FAKE_SEEN: seen }); assert.deepEqual(JSON.parse(readFileSync(seen, "utf8")).job.changes_libraries, ["requirements.txt"]); w.th("cy", ["run"]); assert.equal(w.job().phase, "ready");
+  w.th("ann", ["send", "7"]); const body = w.read().repos["maker/app"].pulls[0].body; assert.match(body, /^> \*\*Before you merge: this change touches the list of libraries/); assert.match(body, /It knows every accent\./); assert.match(body, /`good==1\.0`/); assert.match(body, new RegExp(w.job().build.sha));
+});
+scene("an install script never leaves the donor's computer unless the maintainer named that file", (w) => {
+  const add = { FAKE_AGENT: "add", FAKE_ADD: JSON.stringify(["Makefile", "all:\n\techo hi\n"]) };
+  let r = w.th("ann", ["run"], add); assert.match(r.out, /Makefile changes how it is built/); assert.ok(!existsSync(join(w.root, "ann/app.git")));
+  const d = join(w.root, "w-maker-app"), f = join(d, "AGENTS-CONTRIBUTING.md"); writeFileSync(f, readFileSync(f, "utf8").replace("  output: pr", "  output: pr\n  allowed_paths: [Makefile]")); git(w, d, "commit", "-qam", "allow"); git(w, d, "push", "-q", join(w.root, "maker/app.git"), "HEAD");
+  r = w.th("ann", ["run", "--job", "7"], add); assert.equal(w.job().phase, "checking", r.out);
+  for (const p of ["bob", "cy"]) w.th(p, ["run"]); assert.match(w.th("ann", ["send", "7", "--preview"]).out, /You allowed these files in your rules.*Makefile/);
 });
 scene("a repository, a link or a key in the change is refused", (w) => {
   for (const [a, want] of [[["inner", "", "repo"], /repository inside/], [["notes", "/etc/passwd", "link"], /is a link/], [["notes.txt", "ghp_" + "a1B2".repeat(9) + "\n"], /key or a password/]]) {

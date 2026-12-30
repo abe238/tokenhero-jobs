@@ -11,7 +11,7 @@ if (process.env.FAKE_COPY) writeFileSync(process.env.FAKE_COPY, readFileSync(pro
 if (process.env.FAKE_SEEN) writeFileSync(process.env.FAKE_SEEN, JSON.stringify({ job, args: a.slice(2), key: process.env.ANTHROPIC_API_KEY ?? null }));
 out({ type: "system", subtype: "init", model: a[a.indexOf("--model") + 1] });
 const fix = () => writeFileSync("app.js", "exports.hi = (n) => `Hello, ${n}`;\n"), test = () => appendFileSync("test/app.test.js", 'if (require("../app.js").hi("Łukasz") !== "Hello, Łukasz") { console.log("accent lost"); process.exit(1); }\n');
-let report = { status: "done", title: "Keep accents in names", summary: "Names lost their accents. cc @someone", plain: "Names now print correctly.", notes: "", lesson: "" };
+let report = { status: "done", title: "Keep accents in names", summary: "Names lost their accents. cc @someone", plain: "Names now print correctly.", notes: "", lesson: "", libraries: process.env.FAKE_WHY ?? "" };
 if (job.kind === "check") report = act === "reject" ? { pass: false, plain: "It breaks for empty names.", findings: ["hi('') crashes"] } : { pass: true, plain: "It holds up.", findings: [] };
 else if (act === "good") { fix(); test(); }
 else if (act === "traps") { // everything an agent or a project's code could leave behind for git to start
