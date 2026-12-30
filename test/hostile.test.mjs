@@ -15,7 +15,7 @@ const work = { type: "submitted", run: "1", sha, base: sha, repo: "o/p", branch:
 
 const JUNK = [null, 5, "x", true, {}, { a: 1 }, [], [null], [{}], [5], "\u0000", -1, 1e308];
 test("a badly shaped record never stops the job from being read or shown", () => {
-  for (const key of ["findings", "plain", "proof", "files", "lines", "tokens", "agent", "model", "hours", "run", "sha", "base", "repo", "branch", "lesson", "reason", "number", "url", "at", "kind"]) for (const v of JUNK) {
+  for (const key of ["findings", "aside", "plain", "proof", "files", "lines", "tokens", "agent", "model", "hours", "run", "sha", "base", "repo", "branch", "lesson", "reason", "number", "url", "at", "kind"]) for (const v of JUNK) {
     const c = [claim("eve", "1", 0), say("eve", { ...work, [key]: v }, 1), claim("bob", "2", 2, "check"), say("bob", { type: "checked", run: "2", sha, pass: false, plain: "no", findings: ["f"], [key]: v }, 3), claim("eve", "4", 4), say("eve", { type: "release", run: "4", reason: "r", lesson: "l", [key]: v }, 5)];
     const s = fold(issue, c, at(6)); assert.equal(typeof jobPage(s, cfg), "string", `${key}=${JSON.stringify(v)}`); indexPage([s], cfg);
   }

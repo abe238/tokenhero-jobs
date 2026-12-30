@@ -24,3 +24,13 @@ scene("a branch changed after the checks can't be sent", (w) => {
   w.th("ann", ["run", "--job", "7"], { FAKE_AGENT: "good" }); w.th("bob", ["run", "--job", "7"]); w.th("cy", ["run", "--job", "7"]); const b = w.job().build;
   spawnSync("git", ["-C", join(w.root, "ann/app.git"), "update-ref", `refs/heads/${b.branch}`, b.base]); const r = w.th("ann", ["send", "7"]); assert.match(r.out, /changed after it was checked/); assert.equal(w.read().repos["maker/app"].pulls.length, 0);
 });
+scene("a checker can set an old problem aside with a reason, and the maintainer reads it", (w) => {
+  w.th("ann", ["run", "--job", "7"], { FAKE_AGENT: "good" }); w.th("bob", ["run", "--job", "7"], { FAKE_AGENT: "aside" }); w.th("cy", ["run", "--job", "7"]);
+  assert.equal(w.job().phase, "ready"); assert.match(w.job().checks[0].aside[0], /Set aside: it does the same on base/);
+  const r = w.th("ann", ["send", "7", "--preview"]); assert.match(r.out, /set aside by the checkers/); assert.match(r.out, /hi\(null\) crashed before/);
+  assert.match(w.read().repos["hero/jobs"].issues[7].log.map((c) => c.body).join("\n"), /Set aside, for the maintainer to know/);
+});
+for (const act of ["no-why", "minor"]) scene(`a problem blocks the change unless it was set aside with a reason (${act})`, (w) => {
+  w.th("ann", ["run", "--job", "7"], { FAKE_AGENT: "good" }); const r = w.th("bob", ["run", "--job", "7"], { FAKE_AGENT: act });
+  assert.match(r.out, /Check failed/); assert.equal(w.job().phase, "open"); assert.match(w.job().lessons.at(-1).text, /hi\(/);
+});

@@ -38,5 +38,11 @@ You did not write this change. Try to prove it wrong. The change is the differen
    If `changes_libraries` names a file, look hard at each library: is it really needed, is the name spelled exactly like the well-known one, does it come from its usual site, is the version fixed, does its license fit the project, and is the builder's reason true? If one isn't needed or you can't vouch for it, don't pass.
 3. TokenHero already ran the tests; the result is in `proof`. Don't fix anything.
 4. Report:
-   - `pass`: true only if you would be comfortable putting this in front of a busy maintainer.
-   - `findings`: up to five real problems, the worst first, each in one or two sentences with how to reproduce it. Leave out what is fine, what you didn't check and matters of taste. If there is nothing, leave it empty.
+   - `findings`: up to five problems that should stop this change, the worst first, each in one or two sentences with how to reproduce it. A problem stops the change when the change
+     - misses something that was asked for,
+     - makes something worse than it was on `base`,
+     - adds a security problem or makes one worse, however unlikely it is, or
+     - could harm someone in real use. A wrong answer nobody is warned about is harm.
+   - `aside`: up to five other real problems the maintainer should know about, which don't stop the change: ones that are just as bad on `base` and weren't part of the request, and ones that need something no real person would do. Give each a `what` (with how to reproduce it) and a `why`: how you know it is older, or why it wouldn't happen. To call it older, run it on `base`. If you are unsure where it belongs, it is a finding. The author's word doesn't count here, only what you saw yourself.
+   - `pass`: true only if `findings` is empty and you would be comfortable putting this in front of a busy maintainer.
+   Leave out what is fine, what you didn't check and matters of taste. If a list has nothing in it, leave it empty.

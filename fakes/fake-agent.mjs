@@ -12,7 +12,7 @@ if (process.env.FAKE_SEEN) writeFileSync(process.env.FAKE_SEEN, JSON.stringify({
 out({ type: "system", subtype: "init", model: a[a.indexOf("--model") + 1] });
 const fix = () => writeFileSync("app.js", "exports.hi = (n) => `Hello, ${n}`;\n"), test = () => appendFileSync("test/app.test.js", 'if (require("../app.js").hi("Łukasz") !== "Hello, Łukasz") { console.log("accent lost"); process.exit(1); }\n');
 let report = { status: "done", title: "Keep accents in names", summary: "Names lost their accents. cc @someone", plain: "Names now print correctly.", notes: "", lesson: "", libraries: process.env.FAKE_WHY ?? "" };
-if (job.kind === "check") report = act === "reject" ? { pass: false, plain: "It breaks for empty names.", findings: ["hi('') crashes"] } : { pass: true, plain: "It holds up.", findings: [] };
+if (job.kind === "check") report = act === "reject" ? { pass: false, plain: "It breaks for empty names.", findings: ["hi('') crashes"], aside: [] } : { pass: true, plain: "It holds up.", findings: act === "minor" ? ["hi(1) is odd"] : [], aside: act === "aside" ? [{ what: "hi(null) crashed before", why: "it does the same on base" }] : act === "no-why" ? [{ what: "hi(null) crashes", why: " " }] : [] };
 else if (act === "good") { fix(); test(); }
 else if (act === "traps") { // everything an agent or a project's code could leave behind for git to start
   const mark = process.env.FAKE_MARK, trap = `#!/bin/sh\ntouch "${mark}"\n`; fix(); test(); mkdirSync(".git/hooks", { recursive: true });
