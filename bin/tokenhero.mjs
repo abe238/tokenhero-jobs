@@ -78,7 +78,9 @@ const commands = {
     try {
       if (!flag("scheduled")) return void (await work(cfg(), { force: flag("force"), job: value("job") && number(value("job"), "--job"), max: value("max") ? number(value("max"), "--max") : undefined }));
       if (!breaker.start()) return; // quiet: this happens every hour until a person looks
-      const { startAt } = await work(cfg(), { print: (t) => console.log(`${new Date().toISOString()} ${t}`) }); breaker.good(startAt);
+      const { startAt, code, failed } = await work(cfg(), { print: (t) => console.log(`${new Date().toISOString()} ${t}`) });
+      if (code === "sandbox" || failed) throw new Error("This hourly check did not work. The reason is above.");
+      breaker.good(startAt);
     } catch (e) {
       if (flag("scheduled") && breaker.read().bad >= 3) console.error(`${new Date().toISOString()} Three hourly checks failed in a row, so it now tries once a day. When the problem below is fixed: ${ME} resume`);
       throw e;
