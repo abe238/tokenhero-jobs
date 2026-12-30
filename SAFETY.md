@@ -36,7 +36,8 @@ The rules are in [`lib/protect.mjs`](lib/protect.mjs). [`test/sandbox.test.mjs`]
 - The search for keys knows common shapes only. A password without one goes unnoticed, so read the change before you send it.
 - The test that runs before and after shows that the new test notices the change. A project's own code could cheat it, and it never proves that a fix is right.
 - A program from a project could end the shell that cleans up after it and keep running. It stays inside the sandbox until you log out.
-- To see whether you are using your agent, TokenHero looks at the times of its session files, and for Codex at the folder named in the first line. None of that leaves your Mac.
+- To see whether you are using your agent and how much usage is left, TokenHero looks at the times of its session files. For Codex it also reads the folder name at the start of recent files and the usage figures in the newest one. It doesn't send those anywhere. When a job stops early, its public page says only that TokenHero paused or could not finish. You alone see why.
+- Codex keeps its own log of each job in its usual folder. TokenHero's `remove` does not delete that.
 - The branch with the fix, your GitHub name, the model and the number of tokens are public. So are the name and email your git uses, as in any commit you make.
 - For a project of your own, the branch goes straight into it, and its automatic checks may run on it. For everyone else's, it goes to your fork.
 - A donor could change their own copy of TokenHero and post a false check. That is why the list of donors exists, why one check comes from someone the team trusts, why the pull request says what was tested, and why the maintainer always decides.
