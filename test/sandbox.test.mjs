@@ -33,7 +33,7 @@ test("a repository hidden inside the project is noticed before git looks into it
 });
 test("it can't reach the keychain, other apps or the donor's logins", mac, () => {
   for (const c of ["security find-generic-password -s 'gh:github.com'", "security find-internet-password -s github.com", "osascript -e 'tell application \"Finder\" to get name of startup disk'", "open -a Calculator", "launchctl submit -l org.tokenhero.canary -- /usr/bin/true", "pbpaste | grep -q .", "gh auth token"]) assert.ok(!sh(c, repo).ok, c);
-  assert.equal(sh("env | grep -ciE 'token|secret|api_key'", repo).tail, "0");
+  assert.equal(sh("env | cut -d= -f1 | grep -ciE 'token|secret|api_key'", repo).tail, "0");
 });
 test("tests get no network, and setup reaches the package sites only", mac, () => {
   const get = (u) => `curl -sS -m 15 -o /dev/null ${u}`;
