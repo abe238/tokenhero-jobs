@@ -15,9 +15,9 @@ scene("hourly work waits while the donor uses their agent, and asks the plan not
 const comments = (w) => w.read().repos["hero/jobs"].issues[7].log.map((c) => c.body).join("\n");
 scene("what went wrong on the donor's computer stays on their screen", (w) => {
   mkdirSync(join(w.root, "home-ann"), { recursive: true }); writeFileSync(join(w.root, "home-ann/jobs"), "not a folder");
-  const r = w.th("ann", ["run"], { FAKE_AGENT: "good" }); assert.match(r.out, /This computer had a problem: E\w+/); assert.match(comments(w), /could not finish on the donor/); assert.ok(!/home-ann|ENOTDIR|EEXIST|mkdir/.test(comments(w)), comments(w)); assert.equal(w.job().phase, "open");
+  const r = w.th("ann", ["run", "--job", "7"], { FAKE_AGENT: "good" }); assert.match(r.out, /This computer had a problem: E\w+/); assert.match(comments(w), /could not finish on the donor/); assert.ok(!/home-ann|ENOTDIR|EEXIST|mkdir/.test(comments(w)), comments(w)); assert.equal(w.job().phase, "open");
 });
-scene("a donor who types run gets the work, although their agent is open", (w) => { session(w, 0); w.th("ann", ["run"], { FAKE_AGENT: "good" }); assert.equal(w.job().phase, "checking"); });
+scene("a donor who types run gets the work, although their agent is open", (w) => { session(w, 0); w.th("ann", ["run", "--job", "7"], { FAKE_AGENT: "good" }); assert.equal(w.job().phase, "checking"); });
 scene("a donor who comes back gets their agent back, and the job can be tried again", async (w) => {
   w.th("ann", ["pause"]); w.th("ann", ["resume"]);
   const t = Date.now(), p = spawn(process.execPath, [BIN, "run", "--scheduled"], { env: w.environ("ann", { FAKE_AGENT: "wait", TOKENHERO_POLL_MS: "200" }) }); let out = ""; p.stdout.on("data", (d) => (out += d));
@@ -26,7 +26,7 @@ scene("a donor who comes back gets their agent back, and the job can be tried ag
   assert.ok(Date.now() - t < 30_000); assert.match(out, /made room/); assert.match(comments(w), /TokenHero paused on the donor/); assert.ok(!/made room|using their agent/.test(comments(w))); assert.equal(w.job().phase, "open"); assert.equal(w.job().attempts, 0);
   session(w, 20); w.th("ann", ["run", "--scheduled"], { FAKE_AGENT: "good" }); assert.equal(w.job().phase, "checking");
 });
-scene("a job leaves the last part of the five-hour allowance free", (w) => { const t = Date.now(), r = w.th("ann", ["run"], { FAKE_AGENT: "short" }); assert.match(r.out, /shorter allowance the donor keeps/); assert.ok(!/allowance/.test(comments(w))); assert.ok(Date.now() - t < 30_000); assert.equal(w.job().attempts, 0); });
+scene("a job leaves the last part of the five-hour allowance free", (w) => { const t = Date.now(), r = w.th("ann", ["run", "--job", "7"], { FAKE_AGENT: "short" }); assert.match(r.out, /shorter allowance the donor keeps/); assert.ok(!/allowance/.test(comments(w))); assert.ok(Date.now() - t < 30_000); assert.equal(w.job().attempts, 0); });
 scene("TokenHero's own Codex sessions don't count as the donor's", (w) => {
   const keep = { ...process.env }, days = join(w.root, "codex/sessions/2026"); mkdirSync(days, { recursive: true }); process.env.CODEX_HOME = join(w.root, "codex"); process.env.TOKENHERO_HOME = join(w.root, "home-ann"); process.env.TMPDIR = join(w.root, "tmp");
   try {

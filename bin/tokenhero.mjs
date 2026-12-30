@@ -27,7 +27,7 @@ Start each of these with: ${ME}
   agree              read and accept the terms (only you can, not your agent)
   check              what you have left, when it resets, and when work would start
   jobs               jobs your agent could do now
-  run [--job N]      work now if it is time   (--force: don't wait for the reset)
+  run --job N        do the job you picked, if it is time   (--force: don't wait for the reset)
   send N [--preview] send a checked fix to the maintainer, or read it first
   history            what your usage became
   pause | resume     start nothing new, and start again
@@ -83,9 +83,11 @@ const commands = {
     for (const { role, s } of list) out(`${s.id}  ${role === "build" ? "build" : "check"}  ${s.title}  (${s.request.repo})`);
   },
   async run() {
+    // Each job is the donor's own choice, so nothing starts until they name one.
+    if (!flag("scheduled") && !flag("job")) { commands.jobs(); return out(`\nPick one, then: ${ME} run --job N`); }
     const release = lock(); if (!release) return out("TokenHero is already working on this computer.");
     try {
-      if (!flag("scheduled")) return void (await work(cfg(), { force: flag("force"), job: value("job") && number(value("job"), "--job"), max: value("max") ? number(value("max"), "--max") : undefined, print: out }));
+      if (!flag("scheduled")) return void (await work(cfg(), { force: flag("force"), job: number(value("job"), "--job"), print: out }));
       if (!breaker.start()) return; // quiet: this happens every hour until a person looks
       const { startAt, code, failed } = await work(cfg(), { hourly: true, print: (t) => out(`${new Date().toISOString()} ${t}`) });
       if (code === "sandbox" || failed) throw new Error("This hourly check did not work. The reason is above.");

@@ -25,7 +25,7 @@ test("while requests are closed, nothing invites strangers or points to terms th
   const closed = indexPage([], { ...t, jobs_repo: "a/b" }); assert.match(closed, /isn’t open to others yet/); assert.match(read("README.md"), /isn't open to others yet/); assert.ok(!/npx/.test(read("README.md"))); assert.ok(!/npx|issues\/new|\/terms/.test(closed)); assert.ok(!/ga\.js|Analytics/.test(indexPage([], { ...t, privacy: undefined })), "no visit counting without a privacy page"); assert.match(indexPage([], { ...t, privacy: "https://x.example/privacy" }), /ga\.js[^]*Analytics[^]*x\.example/); assert.match(indexPage([], { ...t, jobs_repo: "a/b", requests: true }), /npx[^]*issues\/new/);
 });
 scene("the job pages and the pull request follow the language guide", (w) => {
-  for (const [who, a] of [["ann", "good"], ["bob"], ["cy"]]) w.th(who, ["run"], { FAKE_AGENT: a }); check("the pull request", w.th("ann", ["send", "7", "--preview"]).out); w.th("ann", ["send", "7"]);
+  for (const [who, a] of [["ann", "good"], ["bob"], ["cy"]]) w.th(who, ["run", "--job", "7"], { FAKE_AGENT: a }); check("the pull request", w.th("ann", ["send", "7", "--preview"]).out); w.th("ann", ["send", "7"]);
   w.th("hero", ["sync", "--out", join(w.root, "site")]); const d = join(w.root, "site");
   for (const f of readdirSync(d, { recursive: true }).filter((f) => f.endsWith(".html"))) check(f, readFileSync(join(d, f), "utf8"));
 });
