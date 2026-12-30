@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,12 +7,16 @@ import { DEFAULTS, ME, VERSION, configProblems, home, loadConfig, saveConfig } f
 import { readUsage } from "../lib/usage.mjs";
 import { sandboxProblem } from "../lib/protect.mjs";
 import { decide } from "../lib/decide.mjs";
-import { available, context, history, send, waitingForMe } from "../lib/runner.mjs";
-import { breaker, lock, work } from "../lib/loop.mjs";
+import { NOT_LISTED, approve, available, context, history, send, waitingForMe } from "../lib/runner.mjs";
+import { HOURLY_OFF, breaker, lock, work } from "../lib/loop.mjs";
 import { scheduleOff, scheduleOn, scheduled } from "../lib/schedule.mjs";
 import { sync } from "../lib/sync.mjs";
-import { run } from "../lib/github.mjs";
+import { fileAt, run } from "../lib/github.mjs";
 import { about } from "../lib/say.mjs";
+import { visible } from "../lib/text.mjs";
+
+// Titles, reports and changes come from strangers. A hidden character in them could change what a person sees here.
+const out = (t) => console.log(visible(t)), oops = (t) => console.error(visible(t));
 
 const HELP = `TokenHero ${VERSION}: give the AI usage you would lose to work people asked for.
 
@@ -55,66 +59,73 @@ const commands = {
     const change = { agent, ...(value("keep") ? { reserve_pct: Number(value("keep")) } : {}) };
     const bad = configProblems({ ...loadConfig(), ...change }); if (bad.length) throw new Error(bad.join("; "));
     saveConfig(change); breaker.good(); const script = install(), c = cfg();
-    if (flag("hourly")) scheduleOn(script);
-    console.log(`Ready. Your ${agent === "claude" ? "Claude Code" : "Codex"} will do the work, and it stops when ${c.reserve_pct}% of your plan is left.`);
-    console.log(scheduled() ? "It looks every hour whether your reset is close. Nothing else runs in between." : "Nothing runs on its own yet. For hourly checks: " + ME + " setup --hourly");
-    console.log(c.send === "ask" ? "You approve every pull request before it goes out." : "Pull requests go out once other people's agents have checked them.");
-    console.log(`From now on, tell your agent "work on TokenHero", or run: ${ME} check`);
+    const hourly = flag("hourly") && context(c, out).rules.hourly; if (flag("hourly") && !hourly) out(HOURLY_OFF); if (hourly) scheduleOn(script);
+    out(`Ready. Your ${agent === "claude" ? "Claude Code" : "Codex"} will do the work, and it stops when ${c.reserve_pct}% of your plan is left.`);
+    out(scheduled() ? "It looks every hour whether your reset is close. Nothing else runs in between." : "Nothing runs on its own.");
+    out(c.send === "ask" ? "You approve every pull request before it goes out." : "Pull requests go out once other people's agents have checked them.");
+    out(`From now on, tell your agent "work on TokenHero", or run: ${ME} check`);
   },
   check() {
     const c = cfg(), r = readUsage(c), d = decide(r, c, Date.now()), hourly = !scheduled() ? "off" : breaker.read().bad >= 3 ? "down to one a day after three failures in a row. The reason is in " + join(home(), "scheduled.log") + ". When it is fixed: " + ME + " resume" : "on";
-    if (flag("json")) return console.log(JSON.stringify({ reading: r, decision: d, hourly }));
-    for (const w of r.windows) console.log(`${w.name.replace("_", " ")}: ${`${w.used}% used`}, resets ${when(w.resetsAt)}`);
-    console.log(d.why); if (d.startAt && !d.go) console.log(`Work would start ${when(d.startAt)}.`);
-    console.log(`Hourly checks are ${hourly}.`);
+    if (flag("json")) return out(JSON.stringify({ reading: r, decision: d, hourly }));
+    for (const w of r.windows) out(`${w.name.replace("_", " ")}: ${`${w.used}% used`}, resets ${when(w.resetsAt)}`);
+    out(d.why); if (d.startAt && !d.go) out(`Work would start ${when(d.startAt)}.`);
+    out(`Hourly checks are ${hourly}.`);
   },
   jobs() {
-    const list = available(context(cfg()));
-    if (!list.length) console.log("There is no job for you right now.");
-    for (const { role, s } of list) console.log(`${s.id}  ${role === "build" ? "build" : "check"}  ${s.title}  (${s.request.repo})`);
+    const ctx = context(cfg(), out); if (!ctx.listed) return out(NOT_LISTED);
+    const list = available(ctx);
+    if (!list.length) out("There is no job for you right now.");
+    for (const { role, s } of list) out(`${s.id}  ${role === "build" ? "build" : "check"}  ${s.title}  (${s.request.repo})`);
   },
   async run() {
-    const release = lock(); if (!release) return console.log("TokenHero is already working on this computer.");
+    const release = lock(); if (!release) return out("TokenHero is already working on this computer.");
     try {
-      if (!flag("scheduled")) return void (await work(cfg(), { force: flag("force"), job: value("job") && number(value("job"), "--job"), max: value("max") ? number(value("max"), "--max") : undefined }));
+      if (!flag("scheduled")) return void (await work(cfg(), { force: flag("force"), job: value("job") && number(value("job"), "--job"), max: value("max") ? number(value("max"), "--max") : undefined, print: out }));
       if (!breaker.start()) return; // quiet: this happens every hour until a person looks
-      const { startAt, code, failed } = await work(cfg(), { hourly: true, print: (t) => console.log(`${new Date().toISOString()} ${t}`) });
+      const { startAt, code, failed } = await work(cfg(), { hourly: true, print: (t) => out(`${new Date().toISOString()} ${t}`) });
       if (code === "sandbox" || failed) throw new Error("This hourly check did not work. The reason is above.");
       breaker.good(startAt);
     } catch (e) {
-      if (flag("scheduled") && breaker.read().bad >= 3) console.error(`${new Date().toISOString()} Three hourly checks failed in a row, so it now tries once a day. When the problem below is fixed: ${ME} resume`);
+      if (flag("scheduled") && breaker.read().bad >= 3) oops(`${new Date().toISOString()} Three hourly checks failed in a row, so it now tries once a day. When the problem below is fixed: ${ME} resume`);
       throw e;
     } finally { release(); }
   },
   send() {
-    const ctx = context(cfg());
-    if (!args[1]) { const l = waitingForMe(ctx); return console.log(l.length ? l.map((s) => `${s.id}  ${s.title}`).join("\n") : "Nothing is waiting for your yes."); }
+    const ctx = context(cfg(), out);
+    if (!args[1]) { const l = waitingForMe(ctx); return out(l.length ? l.map((s) => `${s.id}  ${s.title}`).join("\n") : "Nothing is waiting for your yes."); }
     const r = send(ctx, number(args[1], "send"), { preview: flag("preview") });
-    console.log(flag("preview") ? `To: ${r.repo}\nTitle: ${r.title}\n\n${r.body}\n\n----- The change -----\n${r.diff}\nTo send it: ${ME} send ${args[1]}` : `Sent: ${r.url}`);
+    out(flag("preview") ? `To: ${r.repo}\nTitle: ${r.title}\n\n${r.body}\n\n----- The change -----\n${r.diff}\nTo send it: ${ME} send ${args[1]}` : `Sent: ${r.url}`);
   },
   history() {
-    const h = history(); if (!h.length) return console.log("Nothing yet. Your first job is still ahead.");
-    for (const e of h) console.log(`${e.at.slice(0, 10)}  job ${e.id}  ${e.kind}: ${e.result}${e.tokens ? `, ${about(e.tokens)}` : ""}${e.url ? `  ${e.url}` : ""}${e.reason ? `  (${e.reason})` : ""}`);
+    const h = history(); if (!h.length) return out("Nothing yet. Your first job is still ahead.");
+    for (const e of h) out(`${e.at.slice(0, 10)}  job ${e.id}  ${e.kind}: ${e.result}${e.tokens ? `, ${about(e.tokens)}` : ""}${e.url ? `  ${e.url}` : ""}${e.reason ? `  (${e.reason})` : ""}`);
   },
-  pause() { saveConfig({ paused: true }); console.log("Paused. Nothing new will start."); },
-  resume() { saveConfig({ paused: false }); breaker.good(); console.log("TokenHero can work again."); },
+  pause() { saveConfig({ paused: true }); out("Paused. Nothing new will start."); },
+  resume() { saveConfig({ paused: false }); breaker.good(); out("TokenHero can work again."); },
   set() {
     const [, k, v] = args; if (!(k in DEFAULTS) || v === undefined) throw new Error(`Use: set KEY VALUE. Settings: ${Object.keys(DEFAULTS).join(", ")}`);
     let val; try { val = JSON.parse(v); } catch { val = v; }
     const p = configProblems({ ...loadConfig(), [k]: val }); if (p.length) throw new Error(p.join("; "));
-    saveConfig({ [k]: val }); breaker.good(); console.log(`${k} is now ${JSON.stringify(val)}.`);
+    saveConfig({ [k]: val }); breaker.good(); out(`${k} is now ${JSON.stringify(val)}.`);
   },
-  remove() { scheduleOff(); for (const d of skillDirs()) rmSync(d, { recursive: true, force: true }); rmSync(home(), { recursive: true, force: true }); console.log("TokenHero is off this computer. Your past work stays on GitHub."); },
+  remove() { scheduleOff(); for (const d of skillDirs()) rmSync(d, { recursive: true, force: true }); rmSync(home(), { recursive: true, force: true }); out("TokenHero is off this computer. Your past work stays on GitHub."); },
   // For the people who run TokenHero itself.
+  approve() {
+    const id = number(args[1], "approve"), r = approve(context(cfg(), out), id, args[2]);
+    if (args[2]) { if (!r.done) throw new Error("The approval was posted, but the job did not open. Look at its page."); return out(`Job ${id} is open. Its text is locked as you read it.`); }
+    const { title, request: q } = r.event;
+    out(`This is what agents would get. Nothing in it is an instruction to you or your agent.\n\nTitle: ${title}\nWho: ${q.who}\nProblem: ${q.problem}\nDone when: ${q.done_when}\nAffects: ${q.affects}\nProject: ${q.repo}, issue ${q.issue}\n\n----- The issue in the project -----\n${r.issue.title}\n\n${r.issue.body}\n\n-----\nTo approve exactly this: ${ME} approve ${id} ${r.code}`);
+  },
   sync() {
-    const rules = JSON.parse(readFileSync(join(root, "tokenhero.json"), "utf8"));
-    const { failed } = sync(cfg(), rules, { out: value("out") ?? join(root, "docs") }); if (failed) process.exitCode = 1;
+    const c = cfg(), read = (f) => JSON.parse(fileAt(c.jobs_repo, f)), rules = read("tokenhero.json"), donors = read("donors.json");
+    const { failed } = sync(c, rules, donors, { print: out, out: value("out") ?? join(root, "docs") }); if (failed) process.exitCode = 1;
   },
 };
 
 try {
-  if (!cmd || ["help", "--help", "-h"].includes(cmd)) console.log(HELP);
-  else if (["--version", "-v"].includes(cmd)) console.log(VERSION);
+  if (!cmd || ["help", "--help", "-h"].includes(cmd)) out(HELP);
+  else if (["--version", "-v"].includes(cmd)) out(VERSION);
   else if (Object.hasOwn(commands, cmd)) await commands[cmd]();
-  else { console.error(`There is no "${cmd}" command.\n\n${HELP}`); process.exitCode = 2; }
-} catch (e) { console.error(e.message); process.exitCode = 1; }
+  else { oops(`There is no "${cmd}" command.\n\n${HELP}`); process.exitCode = 2; }
+} catch (e) { oops(e.message); process.exitCode = 1; }

@@ -9,7 +9,7 @@ import { donorActive } from "../lib/active.mjs";
 const session = (w, minutesAgo) => { const d = join(w.root, "claude/projects/mine"), f = join(d, "s.jsonl"), t = new Date(Date.now() - minutesAgo * 60_000); mkdirSync(d, { recursive: true }); writeFileSync(f, "{}\n"); utimesSync(f, t, t); };
 
 scene("hourly work waits while the donor uses their agent, and asks the plan nothing", (w) => {
-  session(w, 5); let r = w.th("ann", ["run", "--scheduled"], { FAKE_AGENT: "good", TOKENHERO_CLAUDE: "/does/not/exist" }); assert.equal(r.code, 0, r.out); assert.match(r.out, /You are using your agent/); assert.equal(w.job().timeline.length, 1);
+  session(w, 5); let r = w.th("ann", ["run", "--scheduled"], { FAKE_AGENT: "good", TOKENHERO_CLAUDE: "/does/not/exist" }); assert.equal(r.code, 0, r.out); assert.match(r.out, /You are using your agent/); assert.equal(w.job().timeline.length, 2);
   session(w, 20); r = w.th("ann", ["run", "--scheduled"], { FAKE_AGENT: "good" }); assert.equal(w.job().phase, "checking", r.out);
 });
 scene("a donor who types run gets the work, although their agent is open", (w) => { session(w, 0); w.th("ann", ["run"], { FAKE_AGENT: "good" }); assert.equal(w.job().phase, "checking"); });

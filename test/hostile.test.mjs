@@ -1,12 +1,13 @@
 // What a stranger can write on a public job, and what it must not do.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { encode, decode, fold } from "../lib/state.mjs";
+import { encode, decode, fold as read } from "../lib/state.mjs";
 import { compose } from "../lib/say.mjs";
 import { jobPage, indexPage } from "../lib/trail.mjs";
 
 const T0 = Date.parse("2026-12-30T01:00:00Z"), sha = "a".repeat(40), cfg = { site: "https://x/", jobs_repo: "a/b" };
 const issue = { number: 7, title: "T", html_url: "https://github.com/a/b/issues/7", user: { login: "nora" }, created_at: "2026-12-30T00:00:00Z", labels: ["request", "approved"], state: "open", body: "### Who needs this?\n\nA clinic\n\n### Issue in the project\n\nhttps://github.com/o/p/issues/3" };
+const fold = (i, comments, now) => read(i, [{ id: 0, user: { login: "hero", id: 4 }, author_association: "OWNER", created_at: "2026-12-30T00:30:00Z", updated_at: "2026-12-30T00:30:00Z", body: "ok " + encode({ type: "approved", title: "T", request: { who: "A clinic", problem: "p", repo: "o/p", issue: 3 } }) }, ...comments], now);
 let n = 0; const say = (by, body, min) => { const at = new Date(T0 + min * 60_000).toISOString(); return { id: ++n, user: { login: by }, body: typeof body === "string" ? body : `text ${encode(body)}`, created_at: at, updated_at: at, author_association: "NONE" }; };
 const at = (min) => T0 + min * 60_000;
 const claim = (by, run, min, kind = "build") => say(by, { type: "claim", kind, run, hours: 3, agent: "claude" }, min);

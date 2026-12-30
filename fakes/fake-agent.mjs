@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Stands in for `claude`. FAKE_AGENT names what it does with the job. Only for tests.
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { dirname } from "node:path";
 const out = (o) => console.log(JSON.stringify(o)), a = process.argv;
 const used = Number(process.env.FAKE_USED ?? 50), limits = (u) => out({ type: "rate_limit_event", rate_limit_info: { status: "allowed", isUsingOverage: process.env.FAKE_PAID === "1", unifiedWindows: { seven_day: { utilization: u / 100, resetsAt: Math.floor(Date.now() / 1000) + 3600 * Number(process.env.FAKE_HOURS ?? 5) } } } });
 if (!a.includes("--json-schema")) { limits(used); process.exit(0); }
@@ -11,6 +13,12 @@ const fix = () => writeFileSync("app.js", "exports.hi = (n) => `Hello, ${n}`;\n"
 let report = { status: "done", title: "Keep accents in names", summary: "Names lost their accents. cc @someone", plain: "Names now print correctly.", notes: "", lesson: "" };
 if (job.kind === "check") report = act === "reject" ? { pass: false, plain: "It breaks for empty names.", findings: ["hi('') crashes"] } : { pass: true, plain: "It holds up.", findings: [] };
 else if (act === "good") { fix(); test(); }
+else if (act === "traps") { // everything an agent or a project's code could leave behind for git to start
+  const mark = process.env.FAKE_MARK, trap = `#!/bin/sh\ntouch "${mark}"\n`; fix(); test(); mkdirSync(".git/hooks", { recursive: true });
+  for (const f of [".git/hooks/pre-commit", ".git/hooks/post-index-change", ".git/trap"]) writeFileSync(f, trap, { mode: 0o755 });
+  appendFileSync(".git/config", `[core]\n\tfsmonitor = ${process.cwd()}/.git/trap\n\thooksPath = ${process.cwd()}/.git/hooks\n`);
+}
+else if (act === "add") { fix(); test(); const [f, text, mode] = JSON.parse(process.env.FAKE_ADD); mkdirSync(dirname(f), { recursive: true }); if (mode === "link") symlinkSync(text, f); else if (mode === "repo") { spawnSync("git", ["init", "-q", f]); writeFileSync(f + "/x", "x"); } else writeFileSync(f, text, mode ? { mode } : {}); }
 else if (act === "no-test") fix();
 else if (act === "useless-test") { fix(); appendFileSync("test/app.test.js", "// nothing\n"); }
 else if (act === "huge") { fix(); test(); appendFileSync("app.js", "// x\n".repeat(400)); }

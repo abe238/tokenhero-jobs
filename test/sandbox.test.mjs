@@ -1,11 +1,11 @@
 // The sandbox around a project's own commands, tried with the things a hostile project would try.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { gitState, guardAgent, nestedRepo } from "../lib/protect.mjs";
+import { copyOut, guardAgent } from "../lib/protect.mjs";
 import { sh } from "../lib/work.mjs";
 
 const mac = { skip: process.platform !== "darwin" };
@@ -22,14 +22,9 @@ test("it can't read the rest of the home folder", mac, () => {
   for (const c of [`cat ${home}/secret`, "cat link", `ls ${homedir()}`, `ls ${homedir()}/.ssh`, `cat ${homedir()}/.config/gh/hosts.yml`, `cp ${home}/secret here`]) { const r = sh(c, repo); assert.ok(!r.ok, c); assert.ok(!r.tail.includes("canary-value"), c); }
 });
 test("it can't write outside the job, or change git's settings", mac, () => {
-  const before = gitState(repo);
-  for (const c of [`echo x > ${home}/new`, "echo x > /private/tmp/th-out", "echo x > .git/hooks/post-checkout", "git config core.fsmonitor evil", "mv .git gone"]) assert.ok(!sh(c, repo).ok, c);
-  assert.equal(gitState(repo), before); assert.ok(!existsSync(join(home, "new")));
-});
-test("a repository hidden inside the project is noticed before git looks into it", () => {
-  const d = mkdtempSync(join(tmpdir(), "th-nest-")), g = (dir, ...a) => assert.equal(spawnSync("git", ["-C", dir, "-c", "user.name=T", "-c", "user.email=t@example.invalid", ...a]).status, 0, a.join(" "));
-  try { const sub = join(d, "sub"); mkdirSync(sub); g(d, "init", "-q"); g(sub, "init", "-q"); g(sub, "commit", "-q", "--allow-empty", "-m", "x"); assert.equal(nestedRepo(d), null); g(d, "add", "sub"); assert.equal(nestedRepo(d), "sub"); }
-  finally { rmSync(d, { recursive: true, force: true }); }
+  const config = readFileSync(join(repo, ".git/config"), "utf8");
+  for (const c of [`echo x > ${home}/new`, "echo x > /private/tmp/th-out", "echo x > .git/hooks/post-checkout", "git config core.fsmonitor evil", "mv .git gone", `mv ${repo} ${job}/sandbox/tmp/gone`, `rmdir ${job}/sandbox/home`, "echo x > /private/var/tmp/th-out"]) assert.ok(!sh(c, repo).ok, c);
+  assert.equal(readFileSync(join(repo, ".git/config"), "utf8"), config); assert.ok(!existsSync(join(home, "new")));
 });
 test("it can't reach the keychain, other apps or the donor's logins", mac, () => {
   for (const c of ["security find-generic-password -s 'gh:github.com'", "security find-internet-password -s github.com", "osascript -e 'tell application \"Finder\" to get name of startup disk'", "open -a Calculator", "launchctl submit -l org.tokenhero.canary -- /usr/bin/true", "pbpaste | grep -q .", "gh auth token"]) assert.ok(!sh(c, repo).ok, c);
@@ -53,9 +48,25 @@ test("it can't read what the donor types, or the data of local databases", mac, 
 test("nothing keeps running after a command ends", mac, () => {
   sh("(sleep 2; echo late > late.txt) &", repo); spawnSync("sleep", ["3"]); assert.ok(!existsSync(join(repo, "late.txt")));
 });
+test("a program that leaves its group is ended too, and nobody else's is", mac, () => {
+  const other = spawn("/bin/sleep", ["20"]);
+  sh(`python3 -c "\nimport os,time\nif os.fork()==0:\n  os.setsid()\n  if os.fork()==0:\n    time.sleep(2); open('left','w').write('x')\n  os._exit(0)\n"`, repo);
+  spawnSync("sleep", ["3.5"]); assert.ok(!existsSync(join(repo, "left"))); process.kill(other.pid, 0); other.kill();
+});
+test("it can't look at other programs or at shared temporary folders", mac, () => {
+  const mark = join("/private/var/tmp", `th-canary-${process.pid}`); writeFileSync(mark, "canary-value");
+  try { assert.ok(!sh(`cat ${mark}`, repo).ok); } finally { rmSync(mark); }
+  writeFileSync(join(repo, "look.py"), "import ctypes,sys\nc=ctypes.CDLL(None); m=(ctypes.c_int*3)(1,49,int(sys.argv[1])); b=ctypes.create_string_buffer(1<<20); n=ctypes.c_size_t(1<<20)\nsys.exit(0 if c.sysctl(m,3,b,ctypes.byref(n),None,0)==0 else 1)\n");
+  assert.equal(spawnSync("python3", [join(repo, "look.py"), String(process.pid)]).status, 0, "outside the sandbox it works, so this test means something"); assert.ok(!sh(`python3 look.py ${process.pid}`, repo).ok);
+});
+test("what a project made is copied without following its links", () => {
+  const d = join(job, "links"); mkdirSync(d); symlinkSync(home, join(d, "to-home")); symlinkSync(join(home, "secret"), join(d, "one"));
+  assert.throws(() => copyOut(d, "to-home/secret", join(job, "stolen")), /replaced/); assert.throws(() => copyOut(d, "to-home", join(job, "stolen")), /replaced/);
+  copyOut(job, "links", join(job, "copied")); assert.ok(lstatSync(join(job, "copied/one")).isSymbolicLink()); assert.ok(!existsSync(join(job, "stolen")));
+});
 test("the agents get no keys and no way out of their sandbox", () => {
   process.env.TH_CANARY_TOKEN = "x"; process.env.ANTHROPIC_API_KEY = "x";
-  for (const agent of ["claude", "codex"]) { const g = guardAgent({ agent, args: [] }); assert.ok(!g.env.TH_CANARY_TOKEN && !g.env.ANTHROPIC_API_KEY); }
-  const s = JSON.parse(guardAgent({ agent: "claude", args: [] }).args.at(-1)); assert.equal(s.sandbox.allowUnsandboxedCommands, false); assert.equal(s.sandbox.failIfUnavailable, true);
+  for (const agent of ["claude", "codex"]) { const g = guardAgent({ agent, args: [], repo, tmp: job }); assert.ok(!g.env.TH_CANARY_TOKEN && !g.env.ANTHROPIC_API_KEY); }
+  const s = JSON.parse(guardAgent({ agent: "claude", args: [], repo, tmp: job }).args.at(-1)); assert.equal(s.sandbox.allowUnsandboxedCommands, false); assert.equal(s.sandbox.failIfUnavailable, true);
   delete process.env.TH_CANARY_TOKEN; delete process.env.ANTHROPIC_API_KEY;
 });

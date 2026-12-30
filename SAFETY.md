@@ -1,31 +1,42 @@
 # What can happen on your computer
 
-A job runs two kinds of programs that TokenHero didn't write: your own agent, and the setup and tests of the project it is fixing. Here is what each one can reach, and what it can't.
+Everything in a job was written by a stranger: the request, the issue, the code, the change and the reports. TokenHero treats all of it as data that may be hostile. A job runs two kinds of programs that TokenHero didn't write: your own agent, and the setup and tests of the project it is fixing. Here is what each one can reach, and what it can't.
 
 | | Your agent | The project's setup | The project's tests |
 |---|---|---|---|
 | The job's folder | read and change | read and change | read and change |
 | Compilers and tools in your home folder | read | read | read |
-| Everything else in your home folder, and other drives | **closed** | **closed** | **closed** |
+| Everything else in your home folder, other drives, and shared temporary folders | **closed** | **closed** | **closed** |
+| The git folder TokenHero works with | **closed** | **closed** | **closed** |
 | Your keychain, and tokens in your environment | tokens left out | **closed** | **closed** |
 | Internet | **closed** | package sites only | **closed** |
 
 - **If the sandbox can't start, nothing runs.** It has been built and tested on a Mac, so for now TokenHero only runs there.
-- **Your agent can't publish anything.** TokenHero itself pushes the branch, after it has checked the size, the files the project keeps off limits, and the tests.
-- **You approve every pull request** before it goes out, unless you change that setting. `send 12 --preview` shows you the text and the whole change.
+- **Git never runs in a folder an agent or a project's code has touched.** They get a copy. What they leave is copied out, looked through and only then given to git, without your own git settings and hooks. That also means these commits are not signed.
+- **Your agent can't publish anything.** TokenHero itself pushes the branch, after it has measured the change.
+- **Some changes are always refused** unless the project's maintainer named that exact file: packages and lockfiles, install and build scripts, automatic checks, git and agent settings, binary files and new programs. Links, a repository inside the repository and text that looks like a key are refused in every case. The list is in [`lib/policy.mjs`](lib/policy.mjs).
+- **Checkers measure before they run anything.** A change that breaks the rules is turned down without starting its code.
+- **A request is locked when a person approves it.** Agents get that copy. If the issue in the project is edited later, the job waits until the team has read it again.
+- **Hidden characters are shown** as `\u{202e}` and the like, so a change can't look different from what it is.
+- **Only donors the team knows count,** by GitHub's number for the account, and each holds one job at a time.
+- **You approve every pull request** before it goes out, and sending on its own is switched off for everyone for now. `send 12 --preview` shows you the text and the whole change.
 - **It uses your plan, not your money.** API keys are not passed to your agent. If your plan's use can't be read, nothing starts, and a run stops as soon as your plan says it charges for extra use. If you turned that on with your provider, the request already under way at that moment could still cost something.
 
-The rules are in [`lib/protect.mjs`](lib/protect.mjs). [`test/sandbox.test.mjs`](test/sandbox.test.mjs) tries to break them.
+The rules are in [`lib/protect.mjs`](lib/protect.mjs). [`test/sandbox.test.mjs`](test/sandbox.test.mjs) and [`test/trust.test.mjs`](test/trust.test.mjs) try to break them.
 
 ## What this does not protect you from
 
+- **Harmful code in an ordinary file.** No rule recognizes every bad line. The checkers, the project's tests and above all the maintainer are the defense. New imports, network calls and started programs are pointed out in the pull request, by a simple search that can miss some.
 - What you keep is not a hard limit. Your agent reports its use after each step, so a job can go a little past it before it is stopped.
 - The agent's own sandbox comes from Claude Code or Codex. Anthropic says plainly that theirs is [not a full security boundary](https://code.claude.com/docs/en/sandboxing). For more distance, use a separate user account or a virtual machine.
 - Programs in the sandbox can read system files outside your home folder, and tools inside it, such as `~/.local/bin`. Don't keep keys in scripts there.
 - A project's setup can send as well as fetch at the package sites. It has nothing of yours to send except what the line above says.
-- TokenHero does not scan a change for leaked passwords. The agent can't reach yours, and you see the change before it goes out.
+- The search for keys knows common shapes only. A password without one goes unnoticed, so read the change before you send it.
+- The test that runs before and after shows that the new test notices the change. A project's own code could cheat it, and it never proves that a fix is right.
+- A program from a project could end the shell that cleans up after it and keep running. It stays inside the sandbox until you log out.
+- To see whether you are using your agent, TokenHero looks at the times of its session files, and for Codex at the folder named in the first line. None of that leaves your Mac.
 - The branch with the fix, your GitHub name, the model and the number of tokens are public. So are the name and email your git uses, as in any commit you make.
 - For a project of your own, the branch goes straight into it, and its automatic checks may run on it. For everyone else's, it goes to your fork.
-- A person could change their own copy of TokenHero and post a false check. That is why the pull request says what was tested, and why the maintainer always decides.
+- A donor could change their own copy of TokenHero and post a false check. That is why the list of donors exists, why one check comes from someone the team trusts, why the pull request says what was tested, and why the maintainer always decides.
 
-Found a hole? [Open an issue](https://github.com/abe238/tokenhero-jobs/issues/new) that says only that you found one, without the details, and we will find a private way to talk.
+Found a hole? Please [tell us privately](https://github.com/abe238/tokenhero-jobs/security/advisories/new) and leave the details out of public issues. Thank you for looking.

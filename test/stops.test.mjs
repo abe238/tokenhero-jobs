@@ -12,14 +12,14 @@ scene("the next agent gets the lesson from a failed check", (w) => {
 });
 scene("nothing starts when it should not", (w) => {
   assert.match(w.th("ann", ["run"], { FAKE_HOURS: 140 }).out, /in case you still need it/); assert.match(w.th("ann", ["run", "--force"], { FAKE_USED: 93 }).out, /you keep/); assert.match(w.th("ann", ["run", "--force"], { FAKE_PAID: "1" }).out, /cost money/);
-  w.th("ann", ["pause"]); assert.match(w.th("ann", ["run", "--force"]).out, /paused/); assert.equal(w.read().repos["hero/jobs"].issues[7].log.length, 0);
+  w.th("ann", ["pause"]); assert.match(w.th("ann", ["run", "--force"]).out, /paused/); assert.equal(w.read().repos["hero/jobs"].issues[7].log.length, 1);
 });
 scene("a maintainer who takes back the label, or has enough, gets nothing", (w) => {
   let d = w.read(); d.repos["maker/app"].pulls.push({ number: 1, state: "open", body: "agents-contributing: v1 x" }); w.write(d); assert.match(w.th("ann", ["run"]).out, /as many agent pull requests/);
   d = w.read(); d.repos["maker/app"].pulls = []; d.repos["maker/app"].issues[3].labels = []; w.write(d); assert.match(w.th("ann", ["run"]).out, /has not put the/); assert.equal(w.job().phase, "open");
 });
 scene("two donors at once: one works, one steps aside", (w) => {
-  const d = w.read(); d.before_comment = { body: 'x <!-- tokenhero {"type":"claim","kind":"build","run":"zz","hours":3,"agent":"codex"} -->', user: { login: "bob" }, author_association: "NONE" }; w.write(d);
+  const d = w.read(); d.before_comment = { body: 'x <!-- tokenhero {"type":"claim","kind":"build","run":"zz","hours":3,"agent":"codex"} -->', user: { login: "bob", id: 2 }, author_association: "NONE" }; w.write(d);
   const r = w.th("ann", ["run"], { FAKE_AGENT: "good" }); assert.match(r.out, /took it first/); assert.equal(w.job().lease.by, "bob"); assert.ok(!existsSync(join(w.root, "ann/app.git")));
 });
 scene("a pause during a job stops the next one, and so does a new allowance", (w) => {
@@ -33,7 +33,7 @@ scene("Codex is stopped at the reserve too, and an old reading is not trusted", 
   const say = (used) => JSON.stringify({ payload: { rate_limits: { primary: { used_percent: used, window_minutes: 10080, resets_at: Math.floor(Date.now() / 1000) + 18000 } } } });
   const old = join(days, "rollout-old.jsonl"); writeFileSync(old, say(40)); utimesSync(old, new Date(Date.now() - 72e5), new Date(Date.now() - 72e5));
   const bin = join(w.root, "bin/codex"), env = { TOKENHERO_CODEX: bin, CODEX_HOME: codex, TOKENHERO_POLL_MS: "200" };
-  writeFileSync(bin, "#!/bin/sh\nexit 1\n", { mode: 0o755 }); assert.match(w.th("ann", ["run"], env).out, /did not report how much/); assert.equal(w.job().timeline.length, 1);
+  writeFileSync(bin, "#!/bin/sh\nexit 1\n", { mode: 0o755 }); assert.match(w.th("ann", ["run"], env).out, /did not report how much/); assert.equal(w.job().timeline.length, 2);
   writeFileSync(bin, `#!/bin/sh\ncase "$*" in *--output-schema*) echo '{"type":"thread.started","thread_id":"t-1"}'; echo '${say(96)}' > "$CODEX_HOME/sessions/rollout-t-1.jsonl"; sleep 50;; *) echo '${say(50)}' > "$CODEX_HOME/sessions/rollout-now.jsonl";; esac\n`, { mode: 0o755 });
   const t = Date.now(), r = w.th("ann", ["run"], env); assert.match(r.out, /donor keeps/); assert.ok(Date.now() - t < 30_000); assert.equal(w.job().phase, "open");
 });
