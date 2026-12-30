@@ -1,0 +1,26 @@
+name: Ask for help
+description: Something is broken in an open source project you depend on.
+title: "What should work, in a few words"
+labels: [request]
+body:
+  - type: markdown
+    attributes:
+      value: Everything here is public. Please leave out names, health details and anything else private.
+  - type: input
+    id: who
+    attributes: { label: "Who needs this?", description: "Your organization, or the people it affects." }
+    validations: { required: true }
+  - type: textarea
+    id: problem
+    attributes: { label: "What is wrong?", description: "What you did, what happened, and what you expected." }
+    validations: { required: true }
+  - type: input
+    id: affects
+    attributes: { label: "How many people does it affect?", description: "A guess is fine." }
+  - type: textarea
+    id: done
+    attributes: { label: "How will you know it is fixed?" }
+    validations: { required: true }
+  - type: input
+    id: issue
+    attributes: { label: "Issue in the project", description: "Link to the matching issue on GitHub. Leave empty if there is none, and we will help.", placeholder: "https://github.com/owner/project/issues/123" }

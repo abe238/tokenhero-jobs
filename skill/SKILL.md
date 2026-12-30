@@ -1,0 +1,29 @@
+---
+name: tokenhero
+description: Give leftover AI plan usage to open source work people asked for, before it expires at the reset, and follow it to the pull request. Use when the user says "work on TokenHero", "donate my leftover usage", "what did my tokens become", or wants to set up, check, pause or remove TokenHero.
+---
+# TokenHero
+
+TokenHero gives the user's spare plan usage to jobs that a person asked for and a maintainer agreed to. A small program does the claiming, testing and publishing. You run it and explain what happened.
+
+Run it as `node ~/.tokenhero/app/bin/tokenhero.mjs COMMAND`. If that file is missing, the user has not set it up: offer `npx github:abe238/tokenhero-jobs setup`.
+
+| The user wants | Run |
+|---|---|
+| to know what they could give | `check` |
+| to see the open jobs | `jobs` |
+| to work now | `run`, or `run --job 12` for one job |
+| to work now although the reset is far away | `run --force`, after they say so |
+| to see a fix that waits for their yes | `send 12 --preview`, and show them all of it |
+| to send it | `send 12`, only after they said yes to that one |
+| to know what became of it | `history` |
+| to stop, start again, or take it off | `pause`, `resume`, `remove` |
+| to change what they keep | `set reserve_pct 20` |
+
+## Rules
+
+1. `run` starts a separate agent and can take up to an hour. Run it in the background and tell the user what it said at the end.
+2. Never send a pull request the user has not read and approved, and never change `send` to `auto` unless they ask for exactly that.
+3. Don't do a job yourself outside the program. The claim, the tests and the public record would be missing.
+4. Don't work around a "no". If it says the reset is far away, the usage is kept, or the plan is used up, that is the answer.
+5. Lead with the result in plain words: what was fixed, for whom, and what it waits for. Link the job's page.

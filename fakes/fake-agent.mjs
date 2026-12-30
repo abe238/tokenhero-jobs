@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+// Stands in for `claude`. FAKE_AGENT names what it does with the job. Only for tests.
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+const out = (o) => console.log(JSON.stringify(o)), a = process.argv;
+const used = Number(process.env.FAKE_USED ?? 50), limits = (u) => out({ type: "rate_limit_event", rate_limit_info: { status: "allowed", isUsingOverage: process.env.FAKE_PAID === "1", unifiedWindows: { seven_day: { utilization: u / 100, resetsAt: Math.floor(Date.now() / 1000) + 3600 * Number(process.env.FAKE_HOURS ?? 5) } } } });
+if (!a.includes("--json-schema")) { limits(used); process.exit(0); }
+const prompt = readFileSync(0, "utf8"), job = JSON.parse(/```json\n([\s\S]*)\n```/.exec(prompt)[1]), act = process.env.FAKE_AGENT;
+if (process.env.FAKE_SEEN) writeFileSync(process.env.FAKE_SEEN, JSON.stringify({ job, args: a.slice(2), key: process.env.ANTHROPIC_API_KEY ?? null }));
+out({ type: "system", subtype: "init", model: a[a.indexOf("--model") + 1] });
+const fix = () => writeFileSync("app.js", "exports.hi = (n) => `Hello, ${n}`;\n"), test = () => appendFileSync("test/app.test.js", 'if (require("../app.js").hi("Łukasz") !== "Hello, Łukasz") { console.log("accent lost"); process.exit(1); }\n');
+let report = { status: "done", title: "Keep accents in names", summary: "Names lost their accents. cc @someone", plain: "Names now print correctly.", notes: "", lesson: "" };
+if (job.kind === "check") report = act === "reject" ? { pass: false, plain: "It breaks for empty names.", findings: ["hi('') crashes"] } : { pass: true, plain: "It holds up.", findings: [] };
+else if (act === "good") { fix(); test(); }
+else if (act === "no-test") fix();
+else if (act === "useless-test") { fix(); appendFileSync("test/app.test.js", "// nothing\n"); }
+else if (act === "huge") { fix(); test(); appendFileSync("app.js", "// x\n".repeat(400)); }
+else if (act === "forbidden") { fix(); test(); writeFileSync("package.json", '{"name":"changed"}\n'); }
+else if (act === "broken") { writeFileSync("app.js", "syntax error("); test(); }
+else if (act === "blocked") report = { ...report, status: "blocked", plain: "The project needs an answer first.", lesson: "Ask which encoding the export uses." };
+else if (act === "crash") process.exit(3);
+else if (act === "over-reserve") { limits(91); setTimeout(() => {}, 60000); await new Promise(() => {}); }
+limits(used + 1);
+out({ type: "result", structured_output: report, modelUsage: { m: { inputTokens: 1000, outputTokens: 500, cacheCreationInputTokens: 500, cacheReadInputTokens: 99999 } } });

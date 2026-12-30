@@ -1,0 +1,8 @@
+{
+  "repo": "abe238/pesky-forms",
+  "about": "Fills in school, camp and medical forms on a parent's own Mac.",
+  "setup": ["python3 -m venv .venv", ".venv/bin/pip install --quiet pypdf==6.* pdfplumber pypdfium2 pillow"],
+  "test": ".venv/bin/python tests/test_fill_script.py",
+  "test_paths": ["tests/"],
+  "keep": [".venv"]
+}

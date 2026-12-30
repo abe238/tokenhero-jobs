@@ -1,0 +1,12 @@
+{
+  "name": "tokenhero",
+  "version": "0.1.0",
+  "description": "Give the AI usage you would lose at the next reset to open source work people asked for, and follow it to the pull request.",
+  "type": "module",
+  "bin": { "tokenhero": "bin/tokenhero.mjs" },
+  "files": ["bin", "lib", "skill"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" },
+  "license": "MIT",
+  "repository": "github:abe238/tokenhero-jobs"
+}

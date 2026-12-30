@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { BIN, scene } from "../fakes/world.mjs";
+
+scene("from a request to a pull request, with three different people", (w) => {
+  const seen = join(w.root, "seen.json");
+  let r = w.th("ann", ["run"], { FAKE_AGENT: "good", FAKE_SEEN: seen }); assert.equal(r.code, 0, r.out);
+  assert.equal(w.job().phase, "checking", r.out); assert.equal(w.job().build.proof.proven, true); assert.equal(w.job().build.tokens, 2000);
+  assert.equal(w.job().build.repo, "ann/app"); assert.equal(JSON.parse(readFileSync(seen)).key, null); // no paid key reaches the agent
+  assert.equal(w.read().repos["maker/app"].pulls.length, 0); // nothing reaches the maintainer before the checks
+  r = w.th("ann", ["run"], { FAKE_AGENT: "good" }); assert.match(r.out, /no job for you/);
+  assert.notEqual(w.th("ann", ["send", "7"]).code, 0);
+  for (const who of ["bob", "cy"]) { r = w.th(who, ["run"]); assert.match(r.out, /Check passed/, r.out); }
+  assert.equal(w.job().phase, "ready"); assert.equal(w.read().repos["maker/app"].pulls.length, 0); // waits for ann's yes
+  assert.notEqual(w.th("bob", ["send", "7"]).code, 0);
+  r = w.th("ann", ["send", "7", "--preview"]); assert.match(r.out, /Fixes #3/); assert.equal(w.read().repos["maker/app"].pulls.length, 0);
+  r = w.th("ann", ["send", "7"]); assert.equal(r.code, 0, r.out); const pr = w.read().repos["maker/app"].pulls[0];
+  assert.match(pr.head, /^ann:tokenhero\/7-/); assert.match(pr.body, /AI disclosure/); assert.ok(!/@someone/.test(pr.body)); assert.equal(w.job().phase, "sent");
+  assert.notEqual(w.th("ann", ["send", "7"]).code, 0); assert.equal(w.read().repos["maker/app"].pulls.length, 1);
+});
+scene("a branch changed after the checks can't be sent", (w) => {
+  w.th("ann", ["run"], { FAKE_AGENT: "good" }); w.th("bob", ["run"]); w.th("cy", ["run"]); const b = w.job().build;
+  spawnSync("git", ["-C", join(w.root, "ann/app.git"), "update-ref", `refs/heads/${b.branch}`, b.base]); const r = w.th("ann", ["send", "7"]); assert.match(r.out, /changed after it was checked/); assert.equal(w.read().repos["maker/app"].pulls.length, 0);
+});
