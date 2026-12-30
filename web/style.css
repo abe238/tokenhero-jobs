@@ -58,3 +58,11 @@ footer a { color: var(--link-dark); }
 footer :focus-visible { outline-color: var(--white); }
 @media (min-width: 52rem) { .lead { grid-template-columns: 1.6fr 1fr; gap: 4rem; } .ring { justify-self: end; } }
 summary { cursor: pointer; width: fit-content; min-height: 1.75rem; color: var(--link); text-decoration: underline; text-underline-offset: .18em; }
+
+.visits { position: fixed; inset: auto 1rem 1rem auto; z-index: 5; max-width: 25rem; background: var(--white); color: var(--ink); border: 2px solid var(--night); border-radius: .75rem; padding: 1rem 1.25rem; font-size: 1rem; }
+.visits p { margin: 0; }
+.visits p + p { margin-top: .75rem; display: flex; gap: .75rem; }
+.visits button { flex: 1; min-height: 2.75rem; font: inherit; font-weight: 600; color: var(--ink); background: var(--white); border: 2px solid var(--night); border-radius: .5rem; cursor: pointer; }
+.visits button:hover { background: var(--light); }
+footer button { font: inherit; color: var(--link-dark); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+@media (max-width: 30rem) { .visits { inset: auto .5rem .5rem .5rem; max-width: none; } }
