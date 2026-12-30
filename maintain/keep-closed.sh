@@ -13,7 +13,7 @@ case "${1:-renew}" in
     open=$(gh api "repos/$REPO/contents/tokenhero.json" -H "Accept: application/vnd.github.raw" -q '.requests != false') || { tell "TokenHero: could not read the settings of $REPO, so the limit on comments was not renewed. Check: $HERE status"; exit 1; }
     [ "$open" = false ] || { tell "TokenHero is open to requests now, so I no longer renew the limit on comments. Turn this job off: $HERE off"; exit 0; }
     gh api -X PUT "repos/$REPO/interaction-limits" -f limit=collaborators_only -f expiry=six_months >/dev/null 2>&1
-    left=$(days); [ "${left:-0}" -gt 150 ] || { tell "TokenHero: the limit on comments in $REPO was not renewed (${left:-no} days left). Strangers may be able to comment. Check: $HERE status"; exit 1; }
+    left=$(days); case "$left" in ""|*[!0-9]*) left=0 ;; esac; [ "$left" -gt 150 ] || { tell "TokenHero: the limit on comments in $REPO was not renewed ($left days left). Strangers may be able to comment. Check: $HERE status"; exit 1; }
     echo "$(date '+%F %T') Only collaborators can comment, for $left more days." ;;
   on)
     cat > "$PLIST" <<P
