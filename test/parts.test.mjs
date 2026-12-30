@@ -88,6 +88,10 @@ test("a failed check sends it back with the lesson, and three failures stop it f
   assert.equal(fold(issue(), [...three, say("abe", "/retry", 70, team)], at(99)).phase, "open");
   assert.equal(fold(issue(), [...three, say("bob", "/retry", 70)], at(99)).phase, "stopped");
 });
+test("a check that ends after another one sent the change back still counts as a lesson, and changes nothing else", () => {
+  const c = [claim("ann", "1", 0), built("ann", "1", 1), claim("bob", "2", 2, "check"), claim("cy", "3", 3, "check"), checked("bob", "2", 4, false), claim("ann", "4", 5), checked("cy", "3", 6, false), checked("cy", "3", 7, false)];
+  const s = fold(issue(), c, at(8)); assert.equal(s.phase, "building"); assert.equal(s.lessons.length, 2); assert.equal(s.checks.length, 1); assert.equal(s.ignored.length, 1); assert.equal(s.attempts, 1);
+});
 test("nobody can skip a step or speak for someone else", () => {
   const base = [claim("ann", "1", 0), built("ann", "1", 1)], phase = (...x) => fold(issue(), [...base, ...x], at(30)).phase;
   assert.equal(fold(issue(), [...base, claim("ann", "2", 2, "check")], at(3)).checking.length, 0); // checking your own work
