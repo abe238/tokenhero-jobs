@@ -49,4 +49,4 @@ There are no dependencies to install. `npm test` also refuses words from our lan
 
 TokenHero stands on other people's work. [Here they are](CREDITS.md).
 
-MIT licensed. An independent project: no project or AI company named here endorses it. Opinions are my own.
+MIT licensed. An independent project: no project or AI company named here endorses it. Opinions are my own. [Privacy](https://tokenhero.org/privacy) · [Disclaimer](https://tokenhero.org/disclaimer)
