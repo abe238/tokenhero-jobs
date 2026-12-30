@@ -14,6 +14,7 @@ import { sync } from "../lib/sync.mjs";
 import { fileAt, run } from "../lib/github.mjs";
 import { about } from "../lib/say.mjs";
 import { visible } from "../lib/text.mjs";
+import { NOT_ACCEPTED, accepted, agree } from "../lib/terms.mjs";
 
 // Titles, reports and changes come from strangers. A hidden character in them could change what a person sees here.
 const out = (t) => console.log(visible(t)), oops = (t) => console.error(visible(t));
@@ -23,6 +24,7 @@ const HELP = `TokenHero ${VERSION}: give the AI usage you would lose to work peo
 Start each of these with: ${ME}
 
   setup              get ready: choose your agent, what you keep, and hourly checks
+  agree              read and accept the terms (only you can, not your agent)
   check              what you have left, when it resets, and when work would start
   jobs               jobs your agent could do now
   run [--job N]      work now if it is time   (--force: don't wait for the reset)
@@ -50,7 +52,8 @@ function install() {
 }
 
 const commands = {
-  setup() {
+  async agree() { await agree(context(cfg(), out), out); },
+  async setup() {
     const no = sandboxProblem(); if (no) throw new Error(no);
     for (const [bin, a, fix] of [["git", ["--version"], "Install git first."], ["gh", ["auth", "status"], "Install GitHub's command line tool (https://cli.github.com) and run `gh auth login`."]]) { try { run(bin, a); } catch { throw new Error(fix); } }
     const has = (b) => { try { run(b, ["--version"]); return true; } catch { return false; } };
@@ -60,6 +63,7 @@ const commands = {
     const bad = configProblems({ ...loadConfig(), ...change }); if (bad.length) throw new Error(bad.join("; "));
     saveConfig(change); breaker.good(); const script = install(), c = cfg();
     const hourly = flag("hourly") && context(c, out).rules.hourly; if (flag("hourly") && !hourly) out(HOURLY_OFF); if (hourly) scheduleOn(script);
+    const ctx = context(c, out); if (!accepted(ctx)) { if (process.stdin.isTTY && process.stdout.isTTY) await agree(ctx, out); else out(NOT_ACCEPTED); }
     out(`Ready. Your ${agent === "claude" ? "Claude Code" : "Codex"} will do the work, and it stops when ${c.reserve_pct}% of your plan is left.`);
     out(scheduled() ? "It looks every hour whether your reset is close. Nothing else runs in between." : "Nothing runs on its own.");
     out(c.send === "ask" ? "You approve every pull request before it goes out." : "Pull requests go out once other people's agents have checked them.");

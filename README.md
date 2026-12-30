@@ -48,6 +48,8 @@ To let a change touch a file that is refused by default, such as a `Makefile`, n
 
 Take away either one and it stops, even for a fix that is already built.
 
+TokenHero is free, and changes come as is. You decide what to use, and it is your responsibility once you merge it. If a change adds a new library, the pull request says so first and asks whether you're OK with it. Before the first job, someone who can speak for the project reads the [Terms](https://tokenhero.org/terms) and accepts them with a reply on the issue.
+
 ## Work on TokenHero
 
 ```bash

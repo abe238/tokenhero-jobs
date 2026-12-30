@@ -23,6 +23,7 @@ if ((n = /^issues\/(\d+)\/comments$/.exec(rest))) {
   const at = now(), c = { id: (db.next = (db.next ?? 0) + 1), body: body.body, user: { login: user, id: IDS[user] ?? 99 }, author_association: m[1].startsWith(user + "/") ? "OWNER" : "NONE", created_at: at, updated_at: at };
   log.push(c); save(); reply(c);
 }
+if ((n = /^issues\/comments\/(\d+)$/.exec(rest))) reply(Object.values(repo.issues).flatMap((i) => i.log).find((c) => c.id === +n[1]) ?? missing());
 if ((n = /^contents\/(.+)$/.exec(rest))) { const r = git(m[1], "show", `main:${n[1]}`); r.status ? missing() : reply({ content: Buffer.from(r.stdout).toString("base64") }); }
 if ((n = /^git\/ref\/heads\/(.+)$/.exec(rest))) { const r = git(m[1], "rev-parse", "--verify", `refs/heads/${n[1]}`); r.status ? missing() : reply({ object: { sha: r.stdout.trim() } }); }
 if (rest === "forks") { const name = `${user}/${m[1].split("/")[1]}`; if (!db.repos[name]) { spawnSync("git", ["clone", "-q", "--bare", `${db.root}/${m[1]}.git`, `${db.root}/${name}.git`]); db.repos[name] = { issues: {}, pulls: [] }; save(); } reply({ full_name: name }); }

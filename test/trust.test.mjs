@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TEAM, scene } from "../fakes/world.mjs";
+import { BIN, TEAM, scene } from "../fakes/world.mjs";
 import { encode, fold, teamRules } from "../lib/state.mjs";
 import { extraClaims } from "../lib/sync.mjs";
 import { compose } from "../lib/say.mjs";
@@ -103,6 +103,22 @@ scene("the team can stop old copies, automatic sending and hourly work for every
   w.th("ann", ["run"], { FAKE_AGENT: "good" }); for (const p of ["bob", "cy"]) w.th(p, ["run"]); assert.match(w.th("ann", ["run"]).out, /waits for your yes/); assert.equal(w.job().phase, "ready");
   jobsFile(w, "tokenhero.json", JSON.stringify({ ...t, min_version: "99.0.0" })); assert.match(w.th("ann", ["run"]).out, /too old to take part/);
   jobsFile(w, "donors.json", "{}"); assert.match(w.th("ann", ["run"]).out, /no readable tokenhero\.json and donors\.json/);
+});
+scene("with terms in force, nothing starts before the donor and the project accepted that version", (w) => {
+  jobsFile(w, "tokenhero.json", JSON.stringify({ ...JSON.parse(TEAM), terms: "2026-12-30" })); const good = { FAKE_AGENT: "good" }, conf = join(w.root, "home-ann/config.json");
+  assert.match(w.th("ann", ["run"], good).out, /accept them yourself/); assert.equal(w.job().phase, "open"); assert.match(w.th("ann", ["agree"]).out, /Only a person can accept/); assert.match(w.th("ann", ["agree", "--yes"]).out, /Only a person can accept/);
+  const accept = (who, id, version = "2026-12-30") => { const f = join(w.root, `home-${who}/config.json`); mkdirSync(join(w.root, `home-${who}`), { recursive: true }); writeFileSync(f, JSON.stringify({ jobs_repo: "hero/jobs", max_job_minutes: 1, terms: { version, id, at: "2026-12-30T00:00:00Z" } })); };
+  accept("ann", 1, "2026-01-01"); assert.match(w.th("ann", ["run"], good).out, /accept them yourself/); accept("ann", 2); assert.match(w.th("ann", ["run"], good).out, /accept them yourself/); accept("ann", 1);
+  const p = { repo: "maker/app", about: "Greets people", test: "node test/app.test.js", test_paths: ["test/"] }; assert.match(w.th("ann", ["run"], good).out, /has to accept the terms first/); assert.equal(w.job().phase, "open");
+  const reply = (more) => { const d = w.read(); d.repos["maker/app"].issues[3].log.push({ id: (d.next = (d.next ?? 0) + 1), body: "**I accept the TokenHero terms (2026-12-30)**", user: { login: "maker", id: 5 }, author_association: "OWNER", created_at: "2026-12-30T00:00:00Z", updated_at: "2026-12-30T00:00:00Z", ...more }); w.write(d); jobsFile(w, "projects/maker__app.json", JSON.stringify({ ...p, accepted: d.next })); };
+  for (const bad of [{ author_association: "NONE" }, { updated_at: "2026-12-30T01:00:00Z" }, { body: "I accept the TokenHero terms (2025-01-01)" }]) { reply(bad); assert.match(w.th("ann", ["run"], good).out, /has to accept the terms first/, JSON.stringify(bad)); }
+  reply({}); const r = w.th("ann", ["run"], good); assert.equal(w.job().phase, "checking", r.out); assert.ok(w.read().repos["hero/jobs"].issues[7].log.some((c) => c.body.includes('"terms":"2026-12-30"')));
+});
+scene("a person at a keyboard accepts the terms by typing it, and nothing else counts", (w) => {
+  jobsFile(w, "tokenhero.json", JSON.stringify({ ...JSON.parse(TEAM), terms: "2026-12-30" })); w.th("ann", ["check"]);
+  const type = (words) => spawnSync("python3", ["-c", "import os,pty,sys\npid,fd=pty.fork()\nif pid==0: os.execv(sys.argv[2],sys.argv[2:])\nout=b''\nsent=False\nwhile True:\n  try: b=os.read(fd,4096)\n  except OSError: break\n  if not b: break\n  out+=b\n  if not sent and b'> ' in out: os.write(fd,sys.argv[1].encode()+b'\\r'); sent=True\nprint(out.decode())", words, process.execPath, BIN, "agree"], { env: w.environ("ann"), encoding: "utf8", timeout: 30_000 }).stdout;
+  const saved = () => JSON.parse(readFileSync(join(w.root, "home-ann/config.json"), "utf8")).terms;
+  assert.match(type("yes"), /Not accepted/); assert.equal(saved(), undefined); const ok = type("I agree"); assert.match(ok, /18 or older/); assert.match(ok, /Accepted/); assert.equal(saved().version, "2026-12-30"); assert.equal(saved().id, 1);
 });
 test("a donor who holds two jobs keeps the first one only", () => {
   const s = (id, from, practice = false) => ({ id, practice, lease: { by: "ann", run: `r${id}`, from }, checking: [{ by: "bob", run: "b", from: 1 }].filter(() => id === 1) });

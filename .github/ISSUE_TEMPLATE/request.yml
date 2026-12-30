@@ -24,3 +24,12 @@ body:
   - type: input
     id: issue
     attributes: { label: "Issue in the project", description: "Link to the matching issue on GitHub. Leave empty if there is none, and we will help.", placeholder: "https://github.com/owner/project/issues/123" }
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: "Before you send this"
+      options:
+        - label: "I accept the [Terms](https://tokenhero.org/terms). I understand that this request is public, and that nobody promises a fix."
+          required: true
+        - label: "I left out health details, names of clients or children, passwords and other private information."
+          required: true
