@@ -42,6 +42,14 @@ test("tests get no network, and setup reaches the package sites only", mac, () =
   for (const u of ["https://example.com/", "http://pypi.org/", "https://pypi.org:8443/"]) assert.ok(!sh(get(`-f ${u}`), repo, { download: true }).ok, u);
   assert.ok(!sh(`curl --noproxy '*' -sS -m 10 https://pypi.org/`, repo, { download: true }).ok, "no way around the door");
 });
+test("it can't read what the donor types, or the data of local databases", mac, () => {
+  // `script` gives the command a real terminal, as when a donor runs TokenHero by hand
+  const probe = `import { sh } from ${JSON.stringify(new URL("../lib/work.mjs", import.meta.url).href)}; const r = ["(exec 3</dev/tty)", "ls /opt/homebrew/var"].map((c) => sh(c, process.argv[1]).ok); console.log("RESULT", JSON.stringify(r));`;
+  const open = spawnSync("script", ["-q", "/dev/null", "sh", "-c", "(exec 3</dev/tty) && echo OPENS"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  assert.match(open.stdout, /OPENS/, "outside the sandbox the terminal opens, so this test means something");
+  const r = spawnSync("script", ["-q", "/dev/null", process.execPath, "--input-type=module", "-e", probe, repo], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  assert.match(r.stdout, /RESULT \[false,false\]/, r.stdout + r.stderr);
+});
 test("nothing keeps running after a command ends", mac, () => {
   sh("(sleep 2; echo late > late.txt) &", repo); spawnSync("sleep", ["3"]); assert.ok(!existsSync(join(repo, "late.txt")));
 });

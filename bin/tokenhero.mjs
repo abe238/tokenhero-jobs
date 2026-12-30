@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync } fro
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULTS, VERSION, configProblems, home, loadConfig, saveConfig } from "../lib/config.mjs";
+import { DEFAULTS, ME, VERSION, configProblems, home, loadConfig, saveConfig } from "../lib/config.mjs";
 import { readUsage } from "../lib/usage.mjs";
 import { sandboxProblem } from "../lib/protect.mjs";
 import { decide } from "../lib/decide.mjs";
@@ -16,15 +16,17 @@ import { about } from "../lib/say.mjs";
 
 const HELP = `TokenHero ${VERSION}: give the AI usage you would lose to work people asked for.
 
-  tokenhero setup              get ready: choose your agent, what you keep, and hourly checks
-  tokenhero check              what you have left, when it resets, and when work would start
-  tokenhero jobs               jobs your agent could do now
-  tokenhero run [--job N]      work now if it is time   (--force: don't wait for the reset)
-  tokenhero send N [--preview] send a checked fix to the maintainer, or read it first
-  tokenhero history            what your usage became
-  tokenhero pause | resume     start nothing new, and start again
-  tokenhero set KEY VALUE      change a setting (${Object.keys(DEFAULTS).filter((k) => k !== "paused").join(", ")})
-  tokenhero remove             take the schedule, the skill and the settings off this computer`;
+Start each of these with: ${ME}
+
+  setup              get ready: choose your agent, what you keep, and hourly checks
+  check              what you have left, when it resets, and when work would start
+  jobs               jobs your agent could do now
+  run [--job N]      work now if it is time   (--force: don't wait for the reset)
+  send N [--preview] send a checked fix to the maintainer, or read it first
+  history            what your usage became
+  pause | resume     start nothing new, and start again
+  set KEY VALUE      change a setting (${Object.keys(DEFAULTS).filter((k) => k !== "paused").join(", ")})
+  remove             take the schedule, the skill and the settings off this computer`;
 
 const root = realpathSync(join(dirname(fileURLToPath(import.meta.url)), ".."));
 const args = process.argv.slice(2), cmd = args[0];
@@ -52,15 +54,15 @@ const commands = {
     if (!agent) throw new Error("TokenHero needs Claude Code or Codex on this computer, signed in to your plan.");
     const change = { agent, ...(value("keep") ? { reserve_pct: Number(value("keep")) } : {}) };
     const bad = configProblems({ ...loadConfig(), ...change }); if (bad.length) throw new Error(bad.join("; "));
-    saveConfig(change); const script = install(), c = cfg();
-    if (flag("hourly")) { scheduleOn(script); breaker.good(); }
+    saveConfig(change); breaker.good(); const script = install(), c = cfg();
+    if (flag("hourly")) scheduleOn(script);
     console.log(`Ready. Your ${agent === "claude" ? "Claude Code" : "Codex"} will do the work, and it stops when ${c.reserve_pct}% of your plan is left.`);
-    console.log(scheduled() ? "It looks every hour whether your reset is close. Nothing else runs in between." : "Nothing runs on its own yet. For hourly checks: tokenhero setup --hourly");
+    console.log(scheduled() ? "It looks every hour whether your reset is close. Nothing else runs in between." : "Nothing runs on its own yet. For hourly checks: " + ME + " setup --hourly");
     console.log(c.send === "ask" ? "You approve every pull request before it goes out." : "Pull requests go out once other people's agents have checked them.");
-    console.log(`From now on, tell your agent "work on TokenHero", or run: node ${script} check`);
+    console.log(`From now on, tell your agent "work on TokenHero", or run: ${ME} check`);
   },
   check() {
-    const c = cfg(), r = readUsage(c), d = decide(r, c, Date.now()), hourly = !scheduled() ? "off" : breaker.read().bad >= 3 ? "stopped after three failures in a row. The reason is in " + join(home(), "scheduled.log") + ". To start them again: tokenhero resume" : "on";
+    const c = cfg(), r = readUsage(c), d = decide(r, c, Date.now()), hourly = !scheduled() ? "off" : breaker.read().bad >= 3 ? "down to one a day after three failures in a row. The reason is in " + join(home(), "scheduled.log") + ". When it is fixed: " + ME + " resume" : "on";
     if (flag("json")) return console.log(JSON.stringify({ reading: r, decision: d, hourly }));
     for (const w of r.windows) console.log(`${w.name.replace("_", " ")}: ${`${w.used}% used`}, resets ${when(w.resetsAt)}`);
     console.log(d.why); if (d.startAt && !d.go) console.log(`Work would start ${when(d.startAt)}.`);
@@ -76,9 +78,9 @@ const commands = {
     try {
       if (!flag("scheduled")) return void (await work(cfg(), { force: flag("force"), job: value("job") && number(value("job"), "--job"), max: value("max") ? number(value("max"), "--max") : undefined }));
       if (!breaker.start()) return; // quiet: this happens every hour until a person looks
-      await work(cfg(), { print: (t) => console.log(`${new Date().toISOString()} ${t}`) }); breaker.good();
+      const { startAt } = await work(cfg(), { print: (t) => console.log(`${new Date().toISOString()} ${t}`) }); breaker.good(startAt);
     } catch (e) {
-      if (flag("scheduled") && breaker.read().bad >= 3) console.error(`${new Date().toISOString()} Three hourly checks failed in a row, so they are off. Fix the problem below, then run: tokenhero resume`);
+      if (flag("scheduled") && breaker.read().bad >= 3) console.error(`${new Date().toISOString()} Three hourly checks failed in a row, so it now tries once a day. When the problem below is fixed: ${ME} resume`);
       throw e;
     } finally { release(); }
   },
@@ -86,7 +88,7 @@ const commands = {
     const ctx = context(cfg());
     if (!args[1]) { const l = waitingForMe(ctx); return console.log(l.length ? l.map((s) => `${s.id}  ${s.title}`).join("\n") : "Nothing is waiting for your yes."); }
     const r = send(ctx, number(args[1], "send"), { preview: flag("preview") });
-    console.log(flag("preview") ? `To: ${r.repo}\nTitle: ${r.title}\n\n${r.body}` : `Sent: ${r.url}`);
+    console.log(flag("preview") ? `To: ${r.repo}\nTitle: ${r.title}\n\n${r.body}\n\n----- The change -----\n${r.diff}\nTo send it: ${ME} send ${args[1]}` : `Sent: ${r.url}`);
   },
   history() {
     const h = history(); if (!h.length) return console.log("Nothing yet. Your first job is still ahead.");
@@ -95,10 +97,10 @@ const commands = {
   pause() { saveConfig({ paused: true }); console.log("Paused. Nothing new will start."); },
   resume() { saveConfig({ paused: false }); breaker.good(); console.log("TokenHero can work again."); },
   set() {
-    const [, k, v] = args; if (!(k in DEFAULTS) || v === undefined) throw new Error(`Use: tokenhero set KEY VALUE. Settings: ${Object.keys(DEFAULTS).join(", ")}`);
+    const [, k, v] = args; if (!(k in DEFAULTS) || v === undefined) throw new Error(`Use: set KEY VALUE. Settings: ${Object.keys(DEFAULTS).join(", ")}`);
     let val; try { val = JSON.parse(v); } catch { val = v; }
     const p = configProblems({ ...loadConfig(), [k]: val }); if (p.length) throw new Error(p.join("; "));
-    saveConfig({ [k]: val }); console.log(`${k} is now ${JSON.stringify(val)}.`);
+    saveConfig({ [k]: val }); breaker.good(); console.log(`${k} is now ${JSON.stringify(val)}.`);
   },
   remove() { scheduleOff(); for (const d of skillDirs()) rmSync(d, { recursive: true, force: true }); rmSync(home(), { recursive: true, force: true }); console.log("TokenHero is off this computer. Your past work stays on GitHub."); },
   // For the people who run TokenHero itself.

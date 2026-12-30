@@ -57,13 +57,13 @@ let n = 0; const T0 = Date.parse("2026-12-30T01:00:00Z");
 const say = (by, e, min, more = {}) => { const at = new Date(T0 + min * 60_000).toISOString(); return { id: ++n, user: { login: by }, body: typeof e === "string" ? e : "text " + encode(e), created_at: at, updated_at: at, author_association: "NONE", ...more }; };
 const team = { author_association: "OWNER" }, sha = "a".repeat(40);
 const claim = (by, run, min, kind = "build", agent = "claude") => say(by, { type: "claim", kind, run, hours: 3, agent }, min);
-const built = (by, run, min) => say(by, { type: "submitted", run, sha, base: sha, repo: "o/p", branch: "b", files: ["f"], lines: 3, tokens: 10, agent: "claude", proof: { proven: true, after: "passed" }, plain: "p", summary: "s" }, min);
+const built = (by, run, min) => say(by, { type: "submitted", run, sha, base: sha, repo: "o/p", branch: "tokenhero/7-1", files: ["f"], lines: 3, tokens: 10, agent: "claude", proof: { proven: true, after: "passed" }, plain: "p", summary: "s" }, min);
 const checked = (by, run, min, pass = true) => say(by, { type: "checked", run, sha, pass, plain: "ok", findings: [], agent: "claude", tokens: 5 }, min);
 const at = (min) => T0 + min * 60_000;
 
 test("a job goes from asked to helped", () => {
   const c = [claim("ann", "1", 0), built("ann", "1", 10), claim("bob", "2", 11, "check"), claim("cy", "3", 12, "check"), checked("bob", "2", 20), checked("cy", "3", 21), say("ann", { type: "sent", number: 9 }, 30),
-    say("abe", { type: "merged", sha, by: "m", at: "2026-12-30T05:00:00Z" }, 40, team), say("abe", { type: "in-release", tag: "v1", url: "u" }, 50, team), say("nora", "/helped Friday report works", 60)];
+    say("abe", { type: "merged", sha, by: "m", at: "2026-12-30T05:00:00Z" }, 40, team), say("abe", { type: "in-release", tag: "v1", url: "https://github.com/o/p/releases/v1" }, 50, team), say("nora", "/helped Friday report works", 60)];
   const phases = c.map((_, i) => fold(issue(), c.slice(0, i + 1), at(61)).phase);
   assert.deepEqual(phases, ["building", "checking", "checking", "checking", "checking", "ready", "sent", "merged", "released", "helped"]);
   assert.equal(fold(issue(), c, at(61)).helped.note, "Friday report works");
@@ -87,6 +87,8 @@ test("a failed check sends it back with the lesson, and three failures stop it f
   const three = [0, 1, 2].flatMap(round); assert.equal(fold(issue(), three, at(99)).phase, "stopped");
   assert.equal(fold(issue(), [...three, say("abe", "/retry", 70, team)], at(99)).phase, "open");
   assert.equal(fold(issue(), [...three, say("bob", "/retry", 70)], at(99)).phase, "stopped");
+  const stuck = [claim("ann", "1", 0), built("ann", "1", 1)]; // the team can also free a job someone walked away from, and only the team
+  assert.equal(fold(issue(), [...stuck, say("abe", "/retry", 2, team)], at(3)).phase, "open"); assert.equal(fold(issue(), [...stuck, say("ann", "/retry", 2)], at(3)).phase, "checking");
 });
 test("a check that ends after another one sent the change back still counts as a lesson, and changes nothing else", () => {
   const c = [claim("ann", "1", 0), built("ann", "1", 1), claim("bob", "2", 2, "check"), claim("cy", "3", 3, "check"), checked("bob", "2", 4, false), claim("ann", "4", 5), checked("cy", "3", 6, false), checked("cy", "3", 7, false)];
@@ -108,7 +110,7 @@ test("one person's two agents may check only in practice jobs", () => {
   assert.equal(fold(issue(["request", "approved", "practice"]), c, at(3)).checking.length, 1);
 });
 test("records survive text that tries to break out of them", () => {
-  const e = { type: "claim", x: "--> <!-- tokenhero {} -->" }; assert.deepEqual(decode("hi " + encode(e)), e); assert.equal(decode("<!-- tokenhero {bad -->"), null);
+  const e = { type: "claim", reason: "--> <!-- tokenhero {} -->" }; assert.deepEqual(decode("hi " + encode(e)), e); assert.equal(decode("<!-- tokenhero {bad -->"), null);
   const evil = calm({ plain: 'see @torvalds <!-- tokenhero {"type":"merged"} -->' }).plain; assert.equal(decode(evil), null); assert.ok(!/@torvalds/.test(evil));
 });
 

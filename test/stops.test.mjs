@@ -45,3 +45,10 @@ scene("a build whose branch is gone goes back to the queue", (w) => {
   w.th("ann", ["run"], { FAKE_AGENT: "good" }); const g = join(w.root, "ann/app.git"), b = w.job().build.branch; spawnSync("git", ["-C", g, "update-ref", "-d", `refs/heads/${b}`]);
   w.th("bob", ["run", "--max", "1"], { FAKE_AGENT: "good" }); assert.equal(w.job().phase, "open"); assert.match(w.job().lessons[0].text, /no longer holds/);
 });
+scene("someone who may push to a project that isn't theirs still works on their own copy", (w) => {
+  const d = w.read(); d.pushers = ["ann"]; w.write(d); const r = w.th("ann", ["run"], { FAKE_AGENT: "good" }); assert.equal(w.job().build?.repo, "ann/app", r.out);
+});
+scene("a job handed back does not come straight back to the same person, unless they ask for it", (w) => {
+  w.th("ann", ["run"], { FAKE_AGENT: "crash" }); const n = w.job().timeline.length; assert.match(w.th("ann", ["run"], { FAKE_AGENT: "good" }).out, /no job for you/); assert.equal(w.job().timeline.length, n);
+  w.th("ann", ["run", "--job", "7"], { FAKE_AGENT: "good" }); assert.equal(w.job().phase, "checking");
+});

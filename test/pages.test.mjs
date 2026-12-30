@@ -24,3 +24,8 @@ scene("merges, releases and the public pages follow what the project did", (w) =
   run(); assert.equal(w.job().released.tag, "v1.0"); const events = w.read().repos["hero/jobs"].issues[7].log.length; run(); assert.equal(w.read().repos["hero/jobs"].issues[7].log.length, events);
   const html = readFileSync(join(w.root, "site/t/7/index.html"), "utf8"); assert.match(html, /5 of 6/); assert.match(html, /Did it help\?/); assert.ok(existsSync(join(w.root, "site/d/ann/index.html")));
 });
+scene("someone else's merged pull request can't be passed off as the job's", (w) => {
+  for (const [who, a] of [["ann", "good"], ["bob"], ["cy"]]) w.th(who, ["run"], { FAKE_AGENT: a }); w.th("ann", ["send", "7"]);
+  const d = w.read(); Object.assign(d.repos["maker/app"].pulls[0], { state: "closed", merged_at: new Date().toISOString(), merge_commit_sha: "f".repeat(40), head: "maker:other" }); w.write(d);
+  w.th("hero", ["sync", "--out", join(w.root, "site")]); assert.equal(w.job().phase, "closed"); assert.equal(w.job().merged, null);
+});
