@@ -43,5 +43,5 @@ scene("a lock left empty by a crash does not block work for good", (w) => {
 });
 scene("a build whose branch is gone goes back to the queue", (w) => {
   w.th("ann", ["run"], { FAKE_AGENT: "good" }); const g = join(w.root, "ann/app.git"), b = w.job().build.branch; spawnSync("git", ["-C", g, "update-ref", "-d", `refs/heads/${b}`]);
-  w.th("bob", ["run"], { FAKE_AGENT: "good" }); assert.equal(w.job().phase, "open"); assert.match(w.job().lessons[0].text, /no longer holds/);
+  w.th("bob", ["run", "--max", "1"], { FAKE_AGENT: "good" }); assert.equal(w.job().phase, "open"); assert.match(w.job().lessons[0].text, /no longer holds/);
 });
