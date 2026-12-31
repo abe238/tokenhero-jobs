@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BIN, scene } from "../fakes/world.mjs";
 
@@ -38,4 +38,13 @@ scene("anyone can be set up and look at jobs, and show says who asked", (w) => {
   let r = w.th("eve", ["jobs"]); assert.equal(r.code, 0, r.out); assert.match(r.out, /open to everyone yet/);
   r = w.th("eve", ["show", "7"]); assert.equal(r.code, 0, r.out); assert.match(r.out, /Who needs it: A clinic/); assert.match(r.out, /Names print wrong/); assert.equal(w.job().phase, "open", "looking takes nothing");
   assert.notEqual(w.th("eve", ["show", "x"]).code, 0);
+});
+scene("setup works from its own folder, without a terminal, and leaves a starter that runs", (w) => {
+  const home = join(w.root, "someone"), hero = join(home, ".tokenhero"), app = join(hero, "app"); mkdirSync(app, { recursive: true }); for (const f of ["bin", "lib", "skill", "package.json"]) cpSync(join(BIN, "../..", f), join(app, f), { recursive: true });
+  const env = { ...w.environ("eve"), HOME: home }; delete env.CLAUDE_CONFIG_DIR;
+  writeFileSync(join(hero, "config.json"), JSON.stringify({ jobs_repo: "hero/jobs" }));
+  symlinkSync(home, join(w.root, "link")); // the same folder under another name must not be taken for a different copy and wiped
+  for (const h of [hero, join(w.root, "link", ".tokenhero")]) { const r = spawnSync(process.execPath, [join(app, "bin/tokenhero.mjs"), "setup", "--agent", "claude"], { env: { ...env, TOKENHERO_HOME: h }, encoding: "utf8", input: "" }); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /Ready/); assert.ok(existsSync(join(app, "bin/tokenhero.mjs"))); }
+  assert.match(readFileSync(join(home, ".claude/skills/tokenhero/SKILL.md"), "utf8"), /Shall I start/);
+  const r = spawnSync(join(hero, "bin/tokenhero"), ["--version"], { env, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /^\d/);
 });
