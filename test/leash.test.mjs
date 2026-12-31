@@ -27,11 +27,13 @@ test("nothing stays behind after an ordinary job", { skip: !["darwin", "linux"].
     const run = runAgent({ agent: "claude", kind: "build", prompt: "", repoDir: join(dir, "repo"), jobDir: dir, until: Date.now() + 60000 }); await wait(200); assert.equal(count(), 1); const t = Date.now(); await run; assert.ok(Date.now() - t < 10_000, "it ends when the agent ends"); await wait(300); assert.equal(count(), 0);
   } finally { if (keep === undefined) delete process.env.TOKENHERO_CLAUDE; else process.env.TOKENHERO_CLAUDE = keep; rmSync(dir, { recursive: true, force: true }); }
 });
-test("the agent stops when TokenHero ends right after starting it", { skip: !["darwin", "linux"].includes(process.platform) }, async () => {
+test("the agent never runs without its watcher, not even at the first moment", { skip: !["darwin", "linux"].includes(process.platform) }, async () => {
   const dirs = await Promise.all([1, 2, 3, 4].map(async () => {
     const dir = mkdtempSync(join(tmpdir(), "th-leash-")), bin = join(dir, "agent"); mkdirSync(join(dir, "repo"));
     writeFileSync(bin, `#!/bin/sh\ntrap '' TERM\ni=0; while [ $i -lt 100 ]; do echo x >> '${dir}/mark'; sleep 0.2; i=$((i+1)); done\n`, { mode: 0o755 });
-    const code = `import { runAgent } from ${JSON.stringify(new URL("../lib/agents.mjs", import.meta.url).href)}; runAgent({ agent: "claude", kind: "build", prompt: "", repoDir: ${JSON.stringify(join(dir, "repo"))}, jobDir: ${JSON.stringify(dir)}, until: Date.now() + 60000 }); process.kill(process.pid, "SIGKILL");`;
+    // TokenHero is killed as soon as it has started its first program, whichever that is.
+    const code = `import cp from "node:child_process"; import { syncBuiltinESMExports } from "node:module"; const real = cp.spawn; cp.spawn = (...a) => { real(...a); process.kill(process.pid, "SIGKILL"); }; syncBuiltinESMExports();
+      const { runAgent } = await import(${JSON.stringify(new URL("../lib/agents.mjs", import.meta.url).href)}); runAgent({ agent: "claude", kind: "build", prompt: "", repoDir: ${JSON.stringify(join(dir, "repo"))}, jobDir: ${JSON.stringify(dir)}, until: Date.now() + 60000 });`;
     await new Promise((r) => spawn(process.execPath, ["--input-type=module", "-e", code], { env: { ...process.env, TOKENHERO_CLAUDE: bin }, stdio: "ignore" }).on("exit", r)); return dir;
   }));
   await wait(4500); const marks = dirs.map((d) => join(d, "mark")), before = marks.map(size); await wait(700); assert.deepEqual(marks.map(size), before); for (const d of dirs) rmSync(d, { recursive: true, force: true });
@@ -42,6 +44,12 @@ test("the agent doesn't go on without the program that watches over it", { skip:
   try {
     const run = runAgent({ agent: "claude", kind: "build", prompt: "", repoDir: join(dir, "repo"), jobDir: dir, until: Date.now() + 60000 }); for (let i = 0; i < 100 && !size(mark); i++) await wait(100);
     const line = spawnSync("ps", ["-axo", "ppid=,pid=,command="], { encoding: "utf8" }).stdout.split("\n").map((l) => l.trim().split(/\s+/)).find((l) => l[0] === String(process.pid) && l.join(" ").includes("leash.mjs"));
-    process.kill(Number(line[1]), "SIGKILL"); const r = await run; assert.equal(r.ok, false); assert.match(r.error, /watches over it ended/); const before = size(mark); await wait(700); assert.equal(size(mark), before);
+    assert.ok(line, "the watcher runs"); process.kill(Number(line[1]), "SIGKILL"); const r = await run; assert.equal(r.ok, false); assert.match(r.error, /watches over it ended/); const before = size(mark); await wait(700); assert.equal(size(mark), before);
   } finally { if (keep === undefined) delete process.env.TOKENHERO_CLAUDE; else process.env.TOKENHERO_CLAUDE = keep; rmSync(dir, { recursive: true, force: true }); }
+});
+test("what the agent's own programs write after it ended still counts", { skip: !["darwin", "linux"].includes(process.platform) }, async () => {
+  const { runAgent } = await import("../lib/agents.mjs"), dir = mkdtempSync(join(tmpdir(), "th-leash-")), bin = join(dir, "agent"), keep = process.env.TOKENHERO_CLAUDE; mkdirSync(join(dir, "repo"));
+  writeFileSync(bin, `#!/bin/sh\n(sleep 0.7; echo '${JSON.stringify({ type: "result", structured_output: { plain: "late" } })}') &\nexit 0\n`, { mode: 0o755 }); process.env.TOKENHERO_CLAUDE = bin;
+  try { const r = await runAgent({ agent: "claude", kind: "build", prompt: "", repoDir: join(dir, "repo"), jobDir: dir, until: Date.now() + 60000 }); assert.equal(r.report?.plain, "late", r.error); assert.equal(r.ok, true); }
+  finally { if (keep === undefined) delete process.env.TOKENHERO_CLAUDE; else process.env.TOKENHERO_CLAUDE = keep; rmSync(dir, { recursive: true, force: true }); }
 });
