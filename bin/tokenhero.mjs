@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } fr
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULTS, ME, VERSION, configProblems, home, loadConfig, saveConfig } from "../lib/config.mjs";
+import { chosenAgent, DEFAULTS, ME, VERSION, configProblems, home, loadConfig, saveConfig } from "../lib/config.mjs";
 import { agentWorks, findAgent, readUsage } from "../lib/usage.mjs";
 import { AGENTS, isKnown } from "../lib/known.mjs";
 import { sandboxProblem } from "../lib/protect.mjs";
@@ -67,7 +67,7 @@ const commands = {
     const asked = value("agent"), names = Object.values(AGENTS).map((a) => a.name), list = `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
     if (flag("agent") && !isKnown(asked)) throw new Error(`TokenHero works with ${list}. To choose one: ${ME} setup --agent ${Object.keys(AGENTS).join("|")}`);
     if (asked && !agentWorks(asked)) throw new Error(`${AGENTS[asked].name} is not on this computer, or it doesn't start.`);
-    const { agent, have, why } = asked ? { agent: asked, have: [asked], why: null } : findAgent();
+    const { agent, have, why } = asked ? { agent: asked, have: [asked], why: null } : findAgent(chosenAgent());
     if (!agent) throw new Error(`TokenHero needs ${list} on this computer, signed in to your plan.${process.env.OPENCODE ? " It can't do jobs with OpenCode yet." : ""}`);
     const change = { agent, ...(agent === loadConfig().agent ? {} : { model: null }), ...(value("keep") ? { reserve_pct: Number(value("keep")) } : {}) };
     const bad = configProblems({ ...loadConfig(), ...change }); if (bad.length) throw new Error(bad.join("; "));

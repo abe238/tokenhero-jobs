@@ -1,6 +1,6 @@
 // Which agent does the work, and a whole job with Pi. pi-tools.mjs and the sandbox are the real ones here, the model is a stand-in.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { here, scene } from "../fakes/world.mjs";
 
@@ -9,6 +9,8 @@ const pi = (w, more = {}) => { const f = join(w.root, "bin/fake-pi"); writeFileS
 const settings = (w, who = "eve") => JSON.parse(readFileSync(join(w.root, `home-${who}/config.json`), "utf8"));
 const use = (w, who) => { const h = join(w.root, "home-" + who); mkdirSync(h, { recursive: true }); writeFileSync(join(h, "config.json"), JSON.stringify({ jobs_repo: "hero/jobs", agent: "pi", max_job_minutes: 1 })); };
 
+const writeFresh = (w) => { const h = join(w.root, "home-eve"); mkdirSync(h, { recursive: true }); writeFileSync(join(h, "config.json"), JSON.stringify({ jobs_repo: "hero/jobs" })); };
+
 scene("setup finds the agent by itself", (w) => {
   const HOME = join(w.root, "person"), base = { ...only, HOME, CLAUDE_CONFIG_DIR: join(HOME, ".claude") }, setup = (env, ...a) => w.th("eve", ["setup", ...a], { ...base, ...env }); mkdirSync(HOME);
   let r = setup({}); assert.equal(r.code, 1); assert.match(r.out, /needs Claude Code, Codex or Pi on this computer/); assert.ok(!existsSync(join(HOME, ".agents")), "nothing is written when there is no agent");
@@ -16,8 +18,9 @@ scene("setup finds the agent by itself", (w) => {
   const claude = join(w.root, "bin/agent"), both = { TOKENHERO_CLAUDE: claude, TOKENHERO_PI: pi(w) };
   r = setup({ TOKENHERO_PI: pi(w) }); assert.match(r.out, /Your Pi will do the work/, r.out); assert.equal(settings(w).agent, "pi"); assert.doesNotMatch(r.out, /You also have/);
   if (process.platform === "darwin") {
+    r = setup(both); assert.match(r.out, /Your Pi will do the work/, "a plain setup keeps the one from before"); const fresh = () => rmSync(join(w.root, "home-eve"), { recursive: true }); fresh(); writeFresh(w);
     r = setup(both); assert.match(r.out, /Your Claude Code will do the work/, r.out); assert.match(r.out, /You also have Pi\. To use that one: .*--agent pi/);
-    r = setup({ ...both, PI_CODING_AGENT: "true" }); assert.match(r.out, /Your Pi will do the work/); assert.match(r.out, /You also have Claude Code/);
+    fresh(); writeFresh(w); r = setup({ ...both, PI_CODING_AGENT: "true" }); assert.match(r.out, /Your Pi will do the work/); assert.match(r.out, /You also have Claude Code/);
     r = setup({ ...both, TOKENHERO_PI: pi(w, { FAKE_PI_OUT: "1" }), PI_CODING_AGENT: "true" }); assert.match(r.out, /Your Claude Code will do the work/, "the one that isn't signed in to a plan is passed over");
   }
   writeFileSync(join(w.root, "home-eve/config.json"), JSON.stringify({ jobs_repo: "hero/jobs", agent: "claude", model: "sonnet" }));
