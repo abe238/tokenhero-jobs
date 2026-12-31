@@ -11,7 +11,9 @@ import { NOT_LISTED, approve, available, context, history, loadJob, send, waitin
 import { HOURLY_OFF, breaker, lock, work } from "../lib/loop.mjs";
 import { scheduleOff, scheduleOn, scheduled } from "../lib/schedule.mjs";
 import { sync } from "../lib/sync.mjs";
-import { fileAt, run } from "../lib/github.mjs";
+import { SIGN_IN, fileAt, run, safePath } from "../lib/github.mjs";
+import { NOW } from "../lib/trail.mjs";
+import { spawnSync } from "node:child_process";
 import { about } from "../lib/say.mjs";
 import { visible } from "../lib/text.mjs";
 import { NOT_ACCEPTED, accepted, agree } from "../lib/terms.mjs";
@@ -28,6 +30,7 @@ Start each of these with: ${ME}
   check              what you have left, when it resets, and when work would start
   jobs               jobs your agent could do now
   show N             who asked for a job, and what for
+  gh ...             GitHub's own tool, for signing in: gh auth login --web
   run --job N        do the job you picked, if it is time   (--force: don't wait for the reset)
   send N [--preview] send a checked fix to the maintainer, or read it first
   history            what your usage became
@@ -58,7 +61,8 @@ function install() {
 const commands = {
   async agree() { await agree(context(cfg(), out), out); },
   async setup() {
-    for (const [bin, a, fix] of [["git", ["--version"], "Install git first."], ["gh", ["auth", "status"], "Install GitHub's command line tool (https://cli.github.com) and run `gh auth login`."]]) { try { run(bin, a); } catch { throw new Error(fix); } }
+    try { run("git", ["--version"]); } catch { throw new Error("Install git first."); }
+    run("gh", ["--version"]); try { run("gh", ["auth", "status"]); } catch { throw new Error(SIGN_IN); }
     const has = (b) => agentWorks(b);
     const agent = value("agent") ?? ["claude", "codex"].find(has);
     if (!agent) throw new Error("TokenHero needs Claude Code or Codex on this computer, signed in to your plan.");
@@ -86,9 +90,11 @@ const commands = {
     if (!list.length) out("There is no job for you right now.");
     for (const { role, s } of list) out(`${s.id}  ${role === "build" ? "build" : "check"}  ${s.title}  (${s.request.repo})`);
   },
+  /** The same gh that TokenHero uses, for signing in. */
+  gh() { process.exitCode = spawnSync("gh", args.slice(1), { stdio: "inherit", env: { ...process.env, PATH: safePath() } }).status ?? 1; },
   show() {
     const s = loadJob(context(cfg(), out), number(args[1], "show")), q = s.request; if (!q?.repo) return out(`Job ${s.id} has not been approved, so there is nothing to work on.`);
-    out(`Job ${s.id}: ${s.title}\nWho needs it: ${q.who || "not said"}\nWhat is wrong: ${q.problem}\n${q.done_when ? `Done when: ${q.done_when}\n` : ""}Project: ${q.repo}, issue ${q.issue}\nWhere it stands: ${s.phase}\nEverything so far: ${s.url}`);
+    out(`Job ${s.id}: ${s.title}\nWho needs it: ${q.who || "not said"}\nWhat is wrong: ${q.problem}\n${q.done_when ? `Done when: ${q.done_when}\n` : ""}Project: ${q.repo}, issue ${q.issue}\nWhere it stands: ${NOW[s.phase]}\nEverything so far: ${s.url}`);
     const no = sandboxProblem(loadConfig().agent); if (no) out(`\n${no}`);
   },
   async run() {

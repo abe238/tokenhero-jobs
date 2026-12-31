@@ -6,6 +6,8 @@ const FILE = process.env.FAKE_GH, db = JSON.parse(readFileSync(FILE, "utf8")), a
 const save = () => writeFileSync(FILE, JSON.stringify(db));
 const git = (repo, ...x) => spawnSync("git", ["-C", `${db.root}/${repo}.git`, ...x], { encoding: "utf8" });
 const missing = () => { console.error("gh: Not Found (HTTP 404)"); process.exit(1); };
+if (a[0] === "--version") process.exit(0);
+if (process.env.FAKE_SIGNED_OUT) process.exit(a[0] === "auth" ? 1 : 4);
 if (a[0] === "auth" && a[1] === "status") process.exit(0);
 if (a[0] === "repo" && a[1] === "clone") process.exit(spawnSync("git", ["clone", "-q", `${db.root}/${a[2]}.git`, a[3]], { stdio: "inherit" }).status);
 const [path] = a[1].split("?"), method = a[a.indexOf("-X") + 1], all = a.includes("--slurp"), body = a.includes("--input") ? JSON.parse(readFileSync(0, "utf8")) : null;

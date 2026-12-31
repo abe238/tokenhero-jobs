@@ -48,3 +48,6 @@ scene("setup works from its own folder, without a terminal, and leaves a starter
   assert.match(readFileSync(join(home, ".claude/skills/tokenhero/SKILL.md"), "utf8"), /Shall I start/);
   const r = spawnSync(join(hero, "bin/tokenhero"), ["--version"], { env, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /^\d/);
 });
+scene("someone who is not signed in to GitHub is told how, in one sentence", (w) => {
+  for (const c of [["setup", "--agent", "claude"], ["jobs"], ["show", "7"]]) { const r = w.th("eve", c, { FAKE_SIGNED_OUT: "1" }); assert.equal(r.code, 1); assert.match(r.out, /not signed in to GitHub yet\. Run this first: \S+tokenhero gh auth login --web/); assert.ok(!/failed|gh api/.test(r.out), r.out); }
+});
