@@ -42,8 +42,9 @@ a { color: var(--link); text-underline-offset: .18em; }
 
 .turn { background: var(--light); }
 .turn .wrap, .took .wrap { display: grid; gap: 1.1rem; }
-.go2 { display: flex; flex-wrap: wrap; gap: .75rem; }
-.btn { background: var(--night); color: var(--white); font-weight: 700; border-radius: 99px; padding: .9rem 1.7rem; font-size: 1.15rem; text-decoration: none; }
+.go2 { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.btn { background: var(--night); color: var(--white); font-weight: 700; border-radius: 99px; padding: .9rem 1.7rem; font-size: 1.15rem; font-family: inherit; border: 0; cursor: pointer; text-decoration: none; }
+.turn blockquote { margin: 0; padding: 1.1rem 1.3rem; background: var(--white); border-radius: 1rem; font-size: 1.15rem; max-width: 44rem; user-select: all; }
 .btn:hover { background: var(--ink); }
 
 /* The way a job went: one line down the page, with a loop for each setback. */
