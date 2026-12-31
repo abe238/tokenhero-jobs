@@ -21,11 +21,16 @@ scene("setup finds the agent by itself", (w) => {
     r = setup(both); assert.match(r.out, /Your Pi will do the work/, "a plain setup keeps the one from before"); const fresh = () => rmSync(join(w.root, "home-eve"), { recursive: true }); fresh(); writeFresh(w);
     r = setup(both); assert.match(r.out, /Your Claude Code will do the work/, r.out); assert.match(r.out, /You also have Pi\. To use that one: .*--agent pi/);
     fresh(); writeFresh(w); r = setup({ ...both, PI_CODING_AGENT: "true" }); assert.match(r.out, /Your Pi will do the work/); assert.match(r.out, /You also have Claude Code/);
-    r = setup({ ...both, TOKENHERO_PI: pi(w, { FAKE_PI_OUT: "1" }), PI_CODING_AGENT: "true" }); assert.match(r.out, /Your Claude Code will do the work/, "the one that isn't signed in to a plan is passed over");
+    const out = { ...both, TOKENHERO_PI: pi(w, { FAKE_PI_OUT: "1" }), PI_CODING_AGENT: "true" };
+    r = setup(out); assert.match(r.out, /can't work yet/, r.out); assert.equal(settings(w).agent, "pi", "the one chosen before stays, also when it is signed out"); assert.match(r.out, /You also have Claude Code/);
+    fresh(); writeFresh(w); r = setup({ ...both, TOKENHERO_PI: pi(w, { FAKE_PI_OUT: "1" }), PI_CODING_AGENT: "true" }); assert.match(r.out, /Your Claude Code will do the work/, "the one that isn't signed in to a plan is passed over");
   }
   writeFileSync(join(w.root, "home-eve/config.json"), JSON.stringify({ jobs_repo: "hero/jobs", agent: "claude", model: "sonnet" }));
-  r = setup(both, "--agent", "pi"); assert.match(r.out, /Your Pi will/); assert.equal(settings(w).model, null, "a model of the other agent isn't kept");
+  pi(w); r = setup(both, "--agent", "pi"); assert.match(r.out, /Your Pi will/); assert.equal(settings(w).model, null, "a model of the other agent isn't kept");
   r = setup({ TOKENHERO_PI: pi(w, { FAKE_PI_OUT: "1" }) }); assert.match(r.out, /can't work yet/); assert.match(r.out, /type \/login/); assert.doesNotMatch(r.out, /Ready/);
+  r = setup({ TOKENHERO_PI: pi(w, { FAKE_PI_OUT: "1" }) }, "--agent", "pi"); assert.match(r.out, /can't work yet/, "also when it was named"); assert.doesNotMatch(r.out, /Ready/);
+  w.th("eve", ["set", "model", "gpt-6.2-sol"], base); assert.match(w.th("eve", ["set", "agent", "codex"], base).out, /agent is now "codex"/); assert.equal(settings(w).agent, "codex"); assert.equal(settings(w).model, null, "a model of the other agent isn't kept");
+  r = w.th("eve", ["set", "agent", '["pi"]'], base); assert.equal(r.code, 1); assert.equal(settings(w).agent, "codex");
   for (const a of [["--agent", "opencode"], ["--agent"], ["--agent", "constructor"]]) { r = setup(both, ...a); assert.equal(r.code, 1); assert.match(r.out, /works with Claude Code, Codex or Pi/); }
   assert.match(setup({ TOKENHERO_CLAUDE: claude }, "--agent", "pi").out, /Pi is not on this computer/);
 });
@@ -35,7 +40,7 @@ scene("a whole job with Pi, in TokenHero's own sandbox", (w) => {
   for (const who of ["bob", "cy"]) { r = w.th(who, ["run", "--job", "7"], env); assert.match(r.out, /Check passed/, r.out); }
   r = w.th("ann", ["send", "7"], env); assert.equal(r.code, 0, r.out); const pr = w.read().repos["maker/app"].pulls[0]; assert.match(pr.body, /Pi/); assert.match(pr.body, /provider=openai/);
 });
-scene("Pi stops at the reserve, and never spends anything but the plan", (w) => {
+scene("Pi stops at the reserve, and starts nothing that isn't the plan", (w) => {
   use(w, "ann"); const run = (more) => w.th("ann", ["run", "--job", "7"], { ...only, TOKENHERO_POLL_MS: "200", TOKENHERO_PI: pi(w, more) });
   const t = Date.now(); assert.match(run({ FAKE_AGENT: "over-reserve" }).out, /donor keeps/); assert.ok(Date.now() - t < 30_000); assert.equal(w.job().phase, "open");
   for (const more of [{ FAKE_PI_PROVIDER: "openrouter" }, { FAKE_PI_TOOL: "write" }]) { const n = w.job().timeline.length; assert.match(run(more).out, /did not report how much/); assert.equal(w.job().timeline.length, n, "nothing is claimed"); }

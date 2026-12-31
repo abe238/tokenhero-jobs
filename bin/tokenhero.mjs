@@ -75,9 +75,11 @@ const commands = {
     const hourly = flag("hourly") && context(c, out).rules.hourly; if (flag("hourly") && !hourly) out(HOURLY_OFF); if (hourly) scheduleOn(script);
     const ctx = context(c, out); if (!accepted(ctx)) { if (process.stdin.isTTY && process.stdout.isTTY) await agree(ctx, out); else out(NOT_ACCEPTED); }
     const no = sandboxProblem(c.agent); if (no) return out(`TokenHero is set up. ${no}`);
-    if (why) return out(`TokenHero is set up, but it can't work yet. ${why}\nWhen that is done, run this again: ${ME} setup`);
+    const others = () => { for (const a of have.filter((x) => x !== agent)) out(`You also have ${AGENTS[a].name}. To use that one: ${ME} setup --agent ${a}`); };
+    let problem = why; if (asked) try { readUsage(c); } catch (e) { problem = e.message; }
+    if (problem) { out(`TokenHero is set up, but it can't work yet. ${problem}\nWhen that is done, run this again: ${ME} setup`); return others(); }
     out(`Ready. Your ${AGENTS[agent].name} will do the work, and it stops when ${c.reserve_pct}% of your plan is left.`);
-    for (const a of have.filter((x) => x !== agent)) out(`You also have ${AGENTS[a].name}. To use that one: ${ME} setup --agent ${a}`);
+    others();
     out(scheduled() ? "It looks every hour whether your reset is close. Nothing else runs in between." : "Nothing runs on its own.");
     out(c.send === "ask" ? "You approve every pull request before it goes out." : "Pull requests go out once other people's agents have checked them.");
     out(`From now on, tell your agent "work on TokenHero", or run: ${ME} check`);
@@ -133,7 +135,8 @@ const commands = {
     const [, k, v] = args; if (!(k in DEFAULTS) || v === undefined) throw new Error(`Use: set KEY VALUE. Settings: ${Object.keys(DEFAULTS).join(", ")}`);
     let val; try { val = JSON.parse(v); } catch { val = v; }
     const p = configProblems({ ...loadConfig(), [k]: val }); if (p.length) throw new Error(p.join("; "));
-    saveConfig({ [k]: val }); breaker.good(); out(`${k} is now ${JSON.stringify(val)}.`);
+    // Each agent has its own models.
+    saveConfig({ [k]: val, ...(k === "agent" && val !== loadConfig().agent ? { model: null } : {}) }); breaker.good(); out(`${k} is now ${JSON.stringify(val)}.`);
   },
   remove() { scheduleOff(); for (const d of skillDirs()) rmSync(d, { recursive: true, force: true }); rmSync(home(), { recursive: true, force: true }); out("TokenHero is off this computer. Your past work stays on GitHub."); },
   // For the people who run TokenHero itself.

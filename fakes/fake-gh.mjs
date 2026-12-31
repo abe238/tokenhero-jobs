@@ -22,6 +22,7 @@ let n;
 if ((n = /^issues\/(\d+)$/.exec(rest))) { const i = repo.issues[n[1]]; i ? reply(i) : missing(); }
 if ((n = /^issues\/(\d+)\/comments$/.exec(rest))) {
   const log = repo.issues[n[1]].log; if (method !== "POST") reply(log);
+  if (db.unlabel_on_comment) { db.repos["maker/app"].issues[3].labels = []; delete db.unlabel_on_comment; }
   if (db.before_comment) { log.push({ ...db.before_comment, id: (db.next = (db.next ?? 0) + 1), created_at: now() }); delete db.before_comment; }
   const at = now(), c = { id: (db.next = (db.next ?? 0) + 1), body: body.body, user: { login: user, id: IDS[user] ?? 99 }, author_association: m[1].startsWith(user + "/") ? "OWNER" : "NONE", created_at: at, updated_at: at };
   log.push(c); save(); reply(c);

@@ -18,6 +18,13 @@ scene("a maintainer who takes back the label, or has enough, gets nothing", (w) 
   let d = w.read(); d.repos["maker/app"].pulls.push({ number: 1, state: "open", body: "agents-contributing: v1 x" }); w.write(d); assert.match(w.th("ann", ["run", "--job", "7"]).out, /as many agent pull requests/);
   d = w.read(); d.repos["maker/app"].pulls = []; d.repos["maker/app"].issues[3].labels = []; w.write(d); assert.match(w.th("ann", ["run", "--job", "7"]).out, /has not put the/); assert.equal(w.job().phase, "open");
 });
+scene("a maintainer who takes back the label while the project is set up is heard before the agent starts", (w) => {
+  const back = () => { const d = w.read(); d.repos["maker/app"].issues[3].labels = [{ name: label }]; w.write(d); }, label = w.read().repos["maker/app"].issues[3].labels[0].name;
+  const during = (who) => { const d = w.read(); d.unlabel_on_comment = true; w.write(d); return w.th(who, ["run", "--job", "7"], { FAKE_AGENT: "good" }); };
+  let r = during("ann"); assert.match(r.out, /Handed back.*has not put the/, r.out); assert.equal(w.job().phase, "open"); assert.equal(w.job().build, null);
+  back(); r = w.th("ann", ["run", "--job", "7"], { FAKE_AGENT: "good" }); assert.equal(w.job().phase, "checking", r.out);
+  r = during("bob"); assert.match(r.out, /Handed back.*has not put the/, r.out); assert.equal(w.job().checks.length, 0);
+});
 scene("two donors at once: one works, one steps aside", (w) => {
   const d = w.read(); d.before_comment = { body: 'x <!-- tokenhero {"type":"claim","kind":"build","run":"zz","hours":3,"agent":"codex"} -->', user: { login: "bob", id: 2 }, author_association: "NONE" }; w.write(d);
   const r = w.th("ann", ["run", "--job", "7"], { FAKE_AGENT: "good" }); assert.match(r.out, /took it first/); assert.equal(w.job().lease.by, "bob"); assert.ok(!existsSync(join(w.root, "ann/app.git")));
