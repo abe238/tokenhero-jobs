@@ -33,7 +33,7 @@ a { color: var(--link); text-underline-offset: .18em; }
 .rows a { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: .3rem 1.1rem; padding-block: 1.1rem; color: inherit; text-decoration: none; align-items: center; }
 .rows .ring { width: 3.2rem; }
 .rows span { display: block; }
-.rows .q { font-size: 1.3rem; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
+.rows .q { font-size: 1.3rem; font-weight: 700; display: block; line-height: 1.2; }
 .rows a:hover .q { text-decoration: underline; }
 .rows .sub { font-size: 1rem; color: #574a68; overflow-wrap: anywhere; margin-top: .25rem; }
 .rows .is { grid-column: 2; font-size: 1rem; font-weight: 600; }
