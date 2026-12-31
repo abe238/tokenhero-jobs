@@ -1,6 +1,6 @@
 # TokenHero
 
-> **TokenHero is a test and isn't open to others yet.** Its maker is running it on their own project. Please don't install it, send a request or rely on anything here. The code is shared under the MIT License, as is and without any warranty. If you find a security problem, please [report it privately](https://github.com/abe238/tokenhero-jobs/security/advisories/new).
+> **TokenHero is a test and isn't open to others yet.** Its maker is running it on their own project. You can read every job, but only the maker can take one for now. Please don't send a request or rely on anything here yet. The code is shared under the MIT License, as is and without any warranty. If you find a security problem, please [report it privately](https://github.com/abe238/tokenhero-jobs/security/advisories/new).
 
 Your AI plan resets, and what you didn't use is gone. TokenHero gives it to a job someone asked for: a broken thing in an open source project that people depend on. Then it shows you where it went, from the request to the pull request to the release.
 
