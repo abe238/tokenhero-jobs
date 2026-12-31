@@ -23,6 +23,8 @@ scene("merges, releases and the public pages follow what the project did", (w) =
   d = w.read(); d.repos["maker/app"].releases.unshift({ tag_name: "v1.0", published_at: new Date(Date.now() + 2e6).toISOString(), html_url: "r1" }); d.repos["maker/app"].contains = { "v1.0": true }; w.write(d);
   run(); assert.equal(w.job().released.tag, "v1.0"); const events = w.read().repos["hero/jobs"].issues[7].log.length; run(); assert.equal(w.read().repos["hero/jobs"].issues[7].log.length, events);
   const html = readFileSync(join(w.root, "site/t/7/index.html"), "utf8"); assert.match(html, /5 of 6/); assert.match(html, /Did it work for you\?/); assert.ok(existsSync(join(w.root, "site/d/ann/index.html")));
+  // Nothing on the pages is cut off: not a job's title in the list, and not the line on its page.
+  const read = (f) => readFileSync(join(w.root, "site", f), "utf8"); assert.ok(read("index.html").includes(`<span class="q">${w.job().title}</span>`)); assert.doesNotMatch(read("style.css") + read("trail.js"), /line-clamp|text-overflow|clip-?path/i);
 });
 scene("someone else's merged pull request can't be passed off as the job's", (w) => {
   for (const [who, a] of [["ann", "good"], ["bob"], ["cy"]]) w.th(who, ["run", "--job", "7"], { FAKE_AGENT: a }); w.th("ann", ["send", "7"]);
