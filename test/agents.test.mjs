@@ -40,3 +40,9 @@ scene("Pi stops at the reserve, and never spends anything but the plan", (w) => 
   const t = Date.now(); assert.match(run({ FAKE_AGENT: "over-reserve" }).out, /donor keeps/); assert.ok(Date.now() - t < 30_000); assert.equal(w.job().phase, "open");
   for (const more of [{ FAKE_PI_PROVIDER: "openrouter" }, { FAKE_PI_TOOL: "write" }]) { const n = w.job().timeline.length; assert.match(run(more).out, /did not report how much/); assert.equal(w.job().timeline.length, n, "nothing is claimed"); }
 });
+scene("a check doesn't count when Pi fails after its report", (w) => {
+  for (const who of ["ann", "bob"]) use(w, who); const run = (who, more) => w.th(who, ["run", "--job", "7"], { ...only, TOKENHERO_PI: pi(w, more) });
+  assert.equal(run("ann").code, 0); assert.equal(w.job().phase, "checking");
+  for (const end of ["error", "aborted", "length"]) { const r = run("bob", { FAKE_PI_AFTER: end }); assert.doesNotMatch(r.out, /Check passed/, end); assert.equal(w.job().phase, "checking", end); }
+  const r = run("bob", { FAKE_PI_AFTER: "report" }); assert.match(r.out, /Check passed/, r.out); assert.doesNotMatch(JSON.stringify(w.job()), /Another one/, "the first report is the one that counts");
+});
