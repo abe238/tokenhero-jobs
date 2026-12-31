@@ -22,6 +22,7 @@ Everything in a job was written by a stranger: the request, the issue, the code,
 - **Only donors the team knows count,** by GitHub's number for the account, and each holds one job at a time.
 - **You approve every pull request** before it goes out, and sending on its own is switched off for everyone for now. `send 12 --preview` shows you the text and the whole change.
 - **It uses your plan, not your money.** API keys are not passed to your agent. If your plan's use can't be read, nothing starts, and a run stops as soon as your plan says it charges for extra use. If you turned that on with your provider, the request already under way at that moment could still cost something.
+- **It stops when TokenHero stops.** If TokenHero crashes or you force it to quit, the agent it started is ended within seconds, so it doesn't go on using your plan.
 
 The rules are in [`lib/protect.mjs`](lib/protect.mjs). [`test/sandbox.test.mjs`](test/sandbox.test.mjs) and [`test/trust.test.mjs`](test/trust.test.mjs) try to break them.
 
