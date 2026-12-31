@@ -1,7 +1,7 @@
 <!-- Goes back into README.md when TokenHero opens to others. -->
 ## Give your spare usage
 
-You need a Mac, [Node 20 or newer](https://nodejs.org), [GitHub's `gh`](https://cli.github.com) signed in, and a recent Claude Code or Codex signed in to your plan (tested with 2.1.358 and 0.180.0).
+You need a Mac, [Node 20 or newer](https://nodejs.org), [GitHub's `gh`](https://cli.github.com) signed in, and a recent Claude Code, Codex or Pi signed in to your plan (tested with 2.1.358, 0.180.0 and 1.12.0; Pi with a ChatGPT plan).
 
 ```bash
 npx github:abe238/tokenhero-jobs#v0.2.1 setup

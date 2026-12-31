@@ -10,7 +10,7 @@ It looks for work in four areas: disaster relief, humanitarian work, food securi
 
 ## What it does with the usage
 
-It does jobs on a Mac with a Claude Code or Codex plan, and on Linux with a Codex plan. On Windows you can look at jobs, but not do them yet. It works only for accounts in [`donors.json`](donors.json). For now that is the maker alone, and what anyone else posts is ignored. Work that starts by itself every hour is built but switched off.
+It does jobs on a Mac with Claude Code, Codex, or Pi signed in to a ChatGPT plan, and on Linux with Codex. On Windows you can look at jobs, but not do them yet. It works only for accounts in [`donors.json`](donors.json). For now that is the maker alone, and what anyone else posts is ignored. Work that starts by itself every hour is built but switched off.
 
 It stops a job when 10% of the weekly allowance is left, uses only the plan and never an API key, and asks the donor before a pull request goes out. If the plan also has a five-hour limit, a job leaves the last 20% of it free. The donor can keep more, pause it, or take it off the computer with one command. [What can happen on your computer](SAFETY.md) says exactly what a job can reach.
 

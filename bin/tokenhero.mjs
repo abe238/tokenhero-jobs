@@ -4,7 +4,8 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULTS, ME, VERSION, configProblems, home, loadConfig, saveConfig } from "../lib/config.mjs";
-import { agentWorks, readUsage } from "../lib/usage.mjs";
+import { agentWorks, findAgent, readUsage } from "../lib/usage.mjs";
+import { AGENTS, isKnown } from "../lib/known.mjs";
 import { sandboxProblem } from "../lib/protect.mjs";
 import { decide } from "../lib/decide.mjs";
 import { NOT_LISTED, approve, available, context, history, loadJob, send, waitingForMe } from "../lib/runner.mjs";
@@ -63,16 +64,20 @@ const commands = {
   async setup() {
     try { run("git", ["--version"]); } catch { throw new Error("Install git first."); }
     run("gh", ["--version"]); try { run("gh", ["auth", "status"]); } catch { throw new Error(SIGN_IN); }
-    const has = (b) => agentWorks(b);
-    const agent = value("agent") ?? ["claude", "codex"].find(has);
-    if (!agent) throw new Error("TokenHero needs Claude Code or Codex on this computer, signed in to your plan.");
-    const change = { agent, ...(value("keep") ? { reserve_pct: Number(value("keep")) } : {}) };
+    const asked = value("agent"), names = Object.values(AGENTS).map((a) => a.name), list = `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+    if (flag("agent") && !isKnown(asked)) throw new Error(`TokenHero works with ${list}. To choose one: ${ME} setup --agent ${Object.keys(AGENTS).join("|")}`);
+    if (asked && !agentWorks(asked)) throw new Error(`${AGENTS[asked].name} is not on this computer, or it doesn't start.`);
+    const { agent, have, why } = asked ? { agent: asked, have: [asked], why: null } : findAgent();
+    if (!agent) throw new Error(`TokenHero needs ${list} on this computer, signed in to your plan.${process.env.OPENCODE ? " It can't do jobs with OpenCode yet." : ""}`);
+    const change = { agent, ...(agent === loadConfig().agent ? {} : { model: null }), ...(value("keep") ? { reserve_pct: Number(value("keep")) } : {}) };
     const bad = configProblems({ ...loadConfig(), ...change }); if (bad.length) throw new Error(bad.join("; "));
     saveConfig(change); breaker.good(); const script = install(), c = cfg();
     const hourly = flag("hourly") && context(c, out).rules.hourly; if (flag("hourly") && !hourly) out(HOURLY_OFF); if (hourly) scheduleOn(script);
     const ctx = context(c, out); if (!accepted(ctx)) { if (process.stdin.isTTY && process.stdout.isTTY) await agree(ctx, out); else out(NOT_ACCEPTED); }
     const no = sandboxProblem(c.agent); if (no) return out(`TokenHero is set up. ${no}`);
-    out(`Ready. Your ${agent === "claude" ? "Claude Code" : "Codex"} will do the work, and it stops when ${c.reserve_pct}% of your plan is left.`);
+    if (why) return out(`TokenHero is set up, but it can't work yet. ${why}\nWhen that is done, run this again: ${ME} setup`);
+    out(`Ready. Your ${AGENTS[agent].name} will do the work, and it stops when ${c.reserve_pct}% of your plan is left.`);
+    for (const a of have.filter((x) => x !== agent)) out(`You also have ${AGENTS[a].name}. To use that one: ${ME} setup --agent ${a}`);
     out(scheduled() ? "It looks every hour whether your reset is close. Nothing else runs in between." : "Nothing runs on its own.");
     out(c.send === "ask" ? "You approve every pull request before it goes out." : "Pull requests go out once other people's agents have checked them.");
     out(`From now on, tell your agent "work on TokenHero", or run: ${ME} check`);

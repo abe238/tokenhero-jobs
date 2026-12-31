@@ -11,7 +11,7 @@ Everything in a job was written by a stranger: the request, the issue, the code,
 | Your keychain, and tokens in your environment | tokens left out | **closed** | **closed** |
 | Internet | **closed** | package sites only | **closed** |
 
-- **If the sandbox can't start, nothing runs.** It has been built and tried on Macs and on Linux. On Linux, jobs run with Codex only, because Claude Code's sandbox has not been tried there with our settings. On Windows, and in WSL, you can look at jobs but not do them yet.
+- **If the sandbox can't start, nothing runs.** It has been built and tried on Macs and on Linux. On Linux, jobs run with Codex only, because Claude Code and Pi have not been tried there with our settings. On Windows, and in WSL, you can look at jobs but not do them yet.
 - **Git never runs in a folder an agent or a project's code has touched.** They get a copy. What they leave is copied out, looked through and only then given to git, without your own git settings and hooks. That also means these commits are not signed.
 - **Your agent can't publish anything.** TokenHero itself pushes the branch, after it has measured the change.
 - **Some changes are always refused** unless the project's maintainer named that exact file: install and build scripts, settings for where libraries come from, automatic checks, git and agent settings, binary files and new programs. Links, a repository inside the repository and text that looks like a key are refused in every case. The list is in [`lib/policy.mjs`](lib/policy.mjs).
@@ -30,14 +30,15 @@ The rules are in [`lib/protect.mjs`](lib/protect.mjs). [`test/sandbox.test.mjs`]
 - **A harmful library.** If a change adds one, its install code runs on the builder's and the checkers' computers, inside the sandbox. A library can also turn bad in a later version. Nobody here can promise that one is safe, which is why the maintainer decides.
 - **Harmful code in an ordinary file.** No rule recognizes every bad line. The checkers, the project's tests and above all the maintainer are the defense. New imports, network calls and started programs are pointed out in the pull request, by a simple search that can miss some.
 - What you keep is not a hard limit. Your agent reports its use after each step, so a job can go a little past it before it is stopped.
-- The agent's own sandbox comes from Claude Code or Codex. Anthropic says plainly that theirs is [not a full security boundary](https://code.claude.com/docs/en/sandboxing). For more distance, use a separate user account or a virtual machine.
+- Pi has no sandbox of its own. TokenHero turns off all of Pi's tools and add-ons and gives it one way to run a command, which goes through the same sandbox as a project's tests: no network, no home folder, no sign-ins. Pi itself runs outside that sandbox, because it needs its sign-in to reach the model. Only a ChatGPT plan signed in to Pi is used, never a key or another provider.
+- With Claude Code and Codex, the agent's sandbox is their own. Anthropic says plainly that theirs is [not a full security boundary](https://code.claude.com/docs/en/sandboxing). For more distance, use a separate user account or a virtual machine.
 - On a Mac, programs in the sandbox can read system files outside your home folder. On Linux they see only the programs of the system and a few settings those need. On both they can read tools inside your home folder, such as `~/.local/bin`. Don't keep keys in scripts there.
 - A project's setup can send as well as fetch at the package sites. It has nothing of yours to send except what the line above says.
 - The search for keys knows common shapes only. A password without one goes unnoticed, so read the change before you send it.
 - The test that runs before and after shows that the new test notices the change. A project's own code could cheat it, and it never proves that a fix is right.
 - A program from a project could end the shell that cleans up after it and keep running. It stays inside the sandbox until you log out.
 - To see whether you are using your agent and how much usage is left, TokenHero looks at the times of its session files. For Codex it also reads the folder name at the start of recent files and the usage figures in the newest one. It doesn't send those anywhere. When a job stops early, its public page says only that TokenHero paused or could not finish. You alone see why.
-- Codex keeps its own log of each job in its usual folder. TokenHero's `remove` does not delete that.
+- Codex keeps its own log of each job in its usual folder. Claude Code and Pi are told to keep none. TokenHero's `remove` does not delete that.
 - The branch with the fix, your GitHub name, the model and the number of tokens are public. So are the name and email your git uses, as in any commit you make.
 - For a project of your own, the branch goes straight into it, and its automatic checks may run on it. For everyone else's, it goes to your fork.
 - A donor could change their own copy of TokenHero and post a false check. That is why the list of donors exists, why one check comes from someone the team trusts, why the pull request says what was tested, and why the maintainer always decides.
