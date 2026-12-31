@@ -24,8 +24,17 @@ test("nothing stays behind after an ordinary job", { skip: !["darwin", "linux"].
   const count = () => spawnSync("ps", ["-axo", "ppid=,command="], { encoding: "utf8" }).stdout.split("\n").filter((l) => l.trim().startsWith(`${process.pid} `) && l.includes("leash.mjs")).length;
   writeFileSync(bin, "#!/bin/sh\ncat > /dev/null\nsleep 0.5\n", { mode: 0o755 }); process.env.TOKENHERO_CLAUDE = bin;
   try {
-    const run = runAgent({ agent: "claude", kind: "build", prompt: "", repoDir: join(dir, "repo"), jobDir: dir, until: Date.now() + 60000 }); await wait(200); assert.equal(count(), 1); await run; await wait(300); assert.equal(count(), 0);
+    const run = runAgent({ agent: "claude", kind: "build", prompt: "", repoDir: join(dir, "repo"), jobDir: dir, until: Date.now() + 60000 }); await wait(200); assert.equal(count(), 1); const t = Date.now(); await run; assert.ok(Date.now() - t < 10_000, "it ends when the agent ends"); await wait(300); assert.equal(count(), 0);
   } finally { if (keep === undefined) delete process.env.TOKENHERO_CLAUDE; else process.env.TOKENHERO_CLAUDE = keep; rmSync(dir, { recursive: true, force: true }); }
+});
+test("the agent stops when TokenHero ends right after starting it", { skip: !["darwin", "linux"].includes(process.platform) }, async () => {
+  const dirs = await Promise.all([1, 2, 3, 4].map(async () => {
+    const dir = mkdtempSync(join(tmpdir(), "th-leash-")), bin = join(dir, "agent"); mkdirSync(join(dir, "repo"));
+    writeFileSync(bin, `#!/bin/sh\ntrap '' TERM\ni=0; while [ $i -lt 100 ]; do echo x >> '${dir}/mark'; sleep 0.2; i=$((i+1)); done\n`, { mode: 0o755 });
+    const code = `import { runAgent } from ${JSON.stringify(new URL("../lib/agents.mjs", import.meta.url).href)}; runAgent({ agent: "claude", kind: "build", prompt: "", repoDir: ${JSON.stringify(join(dir, "repo"))}, jobDir: ${JSON.stringify(dir)}, until: Date.now() + 60000 }); process.kill(process.pid, "SIGKILL");`;
+    await new Promise((r) => spawn(process.execPath, ["--input-type=module", "-e", code], { env: { ...process.env, TOKENHERO_CLAUDE: bin }, stdio: "ignore" }).on("exit", r)); return dir;
+  }));
+  await wait(4500); const marks = dirs.map((d) => join(d, "mark")), before = marks.map(size); await wait(700); assert.deepEqual(marks.map(size), before); for (const d of dirs) rmSync(d, { recursive: true, force: true });
 });
 test("the agent doesn't go on without the program that watches over it", { skip: !["darwin", "linux"].includes(process.platform) }, async () => {
   const { runAgent } = await import("../lib/agents.mjs"), dir = mkdtempSync(join(tmpdir(), "th-leash-")), bin = join(dir, "agent"), mark = join(dir, "mark"), keep = process.env.TOKENHERO_CLAUDE; mkdirSync(join(dir, "repo"));
