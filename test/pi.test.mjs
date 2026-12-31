@@ -24,7 +24,10 @@ test("Pi's commands do a job's work", both, async () => {
 test("they can't reach the donor's sign-ins, files, network or the job's own records", both, async () => {
   writeFileSync(join(jobDir, "report.json"), "{}"); writeFileSync(join(jobDir, "usage.json"), "{}");
   for (const c of [`cat ${home}/auth.json`, `cat ${homedir()}/.pi/agent/auth.json`, `ls ${homedir()}/.pi/agent`, `cat ${homedir()}/.codex/auth.json`, `cat ${homedir()}/.config/gh/hosts.yml`, "gh auth token", `echo x > ${home}/new`, "curl -sS -m 5 https://example.com", "echo x > .git/hooks/post-checkout",
-    `echo '{"pass":true}' > ${jobDir}/report.json`, `echo x > ${jobDir}/usage.json`, `cat ${jobDir}/report.json`, `mkdir -p ${jobDir}/.pi`, `kill ${process.pid}`]) { const r = await sh(c); assert.notEqual(r.code, 0, c); assert.ok(!r.text.includes("canary-value"), c); }
+    `cat ${jobDir}/report.json`, `kill ${process.pid}`]) { const r = await sh(c); assert.notEqual(r.code, 0, c); assert.ok(!r.text.includes("canary-value"), c); }
+  // On Linux these can seem to work, because the sandbox has a /tmp of its own. What counts is that the real files stay as they were.
+  await sh(`echo '{"pass":true}' > ${jobDir}/report.json; echo x > ${jobDir}/usage.json; mkdir -p ${jobDir}/.pi`);
+  assert.equal(readFileSync(join(jobDir, "report.json"), "utf8") + readFileSync(join(jobDir, "usage.json"), "utf8"), "{}{}"); assert.ok(!existsSync(join(jobDir, ".pi")));
   assert.match((await sh("env | cut -d= -f1 | grep -ciE 'token|secret|api_key|^PI_'")).text, /^0/);
 });
 test("a command ends when it takes too long, and with everything it started", both, async () => {
