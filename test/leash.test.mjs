@@ -27,3 +27,12 @@ test("nothing stays behind after an ordinary job", { skip: !["darwin", "linux"].
     const run = runAgent({ agent: "claude", kind: "build", prompt: "", repoDir: join(dir, "repo"), jobDir: dir, until: Date.now() + 60000 }); await wait(200); assert.equal(count(), 1); await run; await wait(300); assert.equal(count(), 0);
   } finally { if (keep === undefined) delete process.env.TOKENHERO_CLAUDE; else process.env.TOKENHERO_CLAUDE = keep; rmSync(dir, { recursive: true, force: true }); }
 });
+test("the agent doesn't go on without the program that watches over it", { skip: !["darwin", "linux"].includes(process.platform) }, async () => {
+  const { runAgent } = await import("../lib/agents.mjs"), dir = mkdtempSync(join(tmpdir(), "th-leash-")), bin = join(dir, "agent"), mark = join(dir, "mark"), keep = process.env.TOKENHERO_CLAUDE; mkdirSync(join(dir, "repo"));
+  writeFileSync(bin, `#!/bin/sh\ni=0; while [ $i -lt 100 ]; do echo x >> '${mark}'; sleep 0.2; i=$((i+1)); done\n`, { mode: 0o755 }); process.env.TOKENHERO_CLAUDE = bin;
+  try {
+    const run = runAgent({ agent: "claude", kind: "build", prompt: "", repoDir: join(dir, "repo"), jobDir: dir, until: Date.now() + 60000 }); for (let i = 0; i < 100 && !size(mark); i++) await wait(100);
+    const line = spawnSync("ps", ["-axo", "ppid=,pid=,command="], { encoding: "utf8" }).stdout.split("\n").map((l) => l.trim().split(/\s+/)).find((l) => l[0] === String(process.pid) && l.join(" ").includes("leash.mjs"));
+    process.kill(Number(line[1]), "SIGKILL"); const r = await run; assert.equal(r.ok, false); assert.match(r.error, /watches over it ended/); const before = size(mark); await wait(700); assert.equal(size(mark), before);
+  } finally { if (keep === undefined) delete process.env.TOKENHERO_CLAUDE; else process.env.TOKENHERO_CLAUDE = keep; rmSync(dir, { recursive: true, force: true }); }
+});
