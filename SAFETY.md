@@ -11,7 +11,7 @@ Everything in a job was written by a stranger: the request, the issue, the code,
 | Your keychain, and tokens in your environment | tokens left out | **closed** | **closed** |
 | Internet | **closed** | package sites only | **closed** |
 
-- **If the sandbox can't start, nothing runs.** It has been built and tested on a Mac, so for now TokenHero only runs there.
+- **If the sandbox can't start, nothing runs.** It has been built and tried on Macs and on Linux. On Linux, jobs run with Codex only, because Claude Code's sandbox has not been tried there with our settings. On Windows, and in WSL, you can look at jobs but not do them yet.
 - **Git never runs in a folder an agent or a project's code has touched.** They get a copy. What they leave is copied out, looked through and only then given to git, without your own git settings and hooks. That also means these commits are not signed.
 - **Your agent can't publish anything.** TokenHero itself pushes the branch, after it has measured the change.
 - **Some changes are always refused** unless the project's maintainer named that exact file: install and build scripts, settings for where libraries come from, automatic checks, git and agent settings, binary files and new programs. Links, a repository inside the repository and text that looks like a key are refused in every case. The list is in [`lib/policy.mjs`](lib/policy.mjs).
@@ -31,7 +31,7 @@ The rules are in [`lib/protect.mjs`](lib/protect.mjs). [`test/sandbox.test.mjs`]
 - **Harmful code in an ordinary file.** No rule recognizes every bad line. The checkers, the project's tests and above all the maintainer are the defense. New imports, network calls and started programs are pointed out in the pull request, by a simple search that can miss some.
 - What you keep is not a hard limit. Your agent reports its use after each step, so a job can go a little past it before it is stopped.
 - The agent's own sandbox comes from Claude Code or Codex. Anthropic says plainly that theirs is [not a full security boundary](https://code.claude.com/docs/en/sandboxing). For more distance, use a separate user account or a virtual machine.
-- Programs in the sandbox can read system files outside your home folder, and tools inside it, such as `~/.local/bin`. Don't keep keys in scripts there.
+- On a Mac, programs in the sandbox can read system files outside your home folder. On Linux they see only the programs of the system and a few settings those need. On both they can read tools inside your home folder, such as `~/.local/bin`. Don't keep keys in scripts there.
 - A project's setup can send as well as fetch at the package sites. It has nothing of yours to send except what the line above says.
 - The search for keys knows common shapes only. A password without one goes unnoticed, so read the change before you send it.
 - The test that runs before and after shows that the new test notices the change. A project's own code could cheat it, and it never proves that a fix is right.

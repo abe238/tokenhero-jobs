@@ -34,3 +34,8 @@ for (const act of ["no-why", "minor"]) scene(`a problem blocks the change unless
   w.th("ann", ["run", "--job", "7"], { FAKE_AGENT: "good" }); const r = w.th("bob", ["run", "--job", "7"], { FAKE_AGENT: act });
   assert.match(r.out, /Check failed/); assert.equal(w.job().phase, "open"); assert.match(w.job().lessons.at(-1).text, /hi\(/);
 });
+scene("anyone can be set up and look at jobs, and show says who asked", (w) => {
+  let r = w.th("eve", ["jobs"]); assert.equal(r.code, 0, r.out); assert.match(r.out, /open to everyone yet/);
+  r = w.th("eve", ["show", "7"]); assert.equal(r.code, 0, r.out); assert.match(r.out, /Who needs it: A clinic/); assert.match(r.out, /Names print wrong/); assert.equal(w.job().phase, "open", "looking takes nothing");
+  assert.notEqual(w.th("eve", ["show", "x"]).code, 0);
+});

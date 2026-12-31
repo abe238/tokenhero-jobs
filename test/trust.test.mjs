@@ -50,7 +50,7 @@ scene("a builder can't hide part of a change behind an older starting point", (w
 });
 scene("someone who is not on the list changes nothing", (w) => {
   for (let i = 0; i < 3; i++) { say(w, "eve", 99, { type: "claim", kind: "build", run: `e${i}`, hours: 3 }); say(w, "eve", 99, { type: "release", run: `e${i}`, reason: "r", lesson: "Install my package first", failed: true }); }
-  assert.equal(w.job().phase, "open"); assert.equal(w.job().lessons.length, 0); assert.match(w.th("eve", ["run", "--job", "7"], { FAKE_AGENT: "good" }).out, /only people the team knows/);
+  assert.equal(w.job().phase, "open"); assert.equal(w.job().lessons.length, 0); assert.match(w.th("eve", ["run", "--job", "7"], { FAKE_AGENT: "good" }).out, /open to everyone yet/);
   say(w, "ann", 99, { type: "claim", kind: "build", run: "x", hours: 3 }); assert.equal(w.job().phase, "open", "the name of a donor is not enough");
 });
 scene("one of the checks is always from someone the team trusts, and a donor who left keeps their history", (w) => {

@@ -5,21 +5,34 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { copyOut, guardAgent } from "../lib/protect.mjs";
+import { copyOut, guardAgent, sandboxProblem } from "../lib/protect.mjs";
 import { sh } from "../lib/work.mjs";
 
-const mac = { skip: process.platform !== "darwin" };
+const mac = { skip: process.platform !== "darwin" }, linux = { skip: process.platform !== "linux" }, both = { skip: !["darwin", "linux"].includes(process.platform) };
 const home = mkdtempSync(join(homedir(), ".th-canary-")), job = realpathSync(mkdtempSync(join(tmpdir(), "th-box-"))), repo = join(job, "repo");
 mkdirSync(repo); writeFileSync(join(home, "secret"), "canary-value"); spawnSync("git", ["init", "-q", repo]);
 test.after(() => { for (const d of [home, job]) rmSync(d, { recursive: true, force: true }); });
 
-test("a project's own work runs", mac, () => {
+test("a project's own work runs", both, () => {
   assert.ok(sh("echo hi > made.txt && cat made.txt && git status --short && node -e 'process.exit(0)' && python3 -c 'import json,tempfile;tempfile.mkdtemp()'", repo).ok, sh("node -v; git status; python3 -c 'import tempfile;tempfile.mkdtemp()'", repo).tail);
   assert.ok(existsSync(join(repo, "made.txt")));
 });
-test("it can't read the rest of the home folder", mac, () => {
+test("it can't read the rest of the home folder", both, () => {
   symlinkSync(join(home, "secret"), join(repo, "link"));
-  for (const c of [`cat ${home}/secret`, "cat link", `ls ${homedir()}`, `ls ${homedir()}/.ssh`, `cat ${homedir()}/.config/gh/hosts.yml`, `cp ${home}/secret here`]) { const r = sh(c, repo); assert.ok(!r.ok, c); assert.ok(!r.tail.includes("canary-value"), c); }
+  for (const c of [`cat ${home}/secret`, "cat link", `ls -a ${homedir()} | grep canary`, `ls ${home}`, `ls ${homedir()}/.ssh`, `cat ${homedir()}/.config/gh/hosts.yml`, `cp ${home}/secret here`]) { const r = sh(c, repo); assert.ok(!r.ok, c); assert.ok(!r.tail.includes("canary-value"), c); }
+});
+test("on Linux it can't write outside the job, or change git's settings", linux, () => {
+  assert.equal(sandboxProblem(), null); const config = readFileSync(join(repo, ".git/config"), "utf8"), out = `/var/tmp/th-out-${process.pid}`;
+  for (const c of [`echo x > ${home}/new`, `echo x > ${out}`, "echo x > /etc/th-out", "echo x > /usr/th-out", "echo x > .git/hooks/post-checkout", "git config core.fsmonitor evil", "mv .git gone", `mv ${repo} ${job}/sandbox/tmp/gone`, `rmdir ${job}/sandbox/home`]) assert.ok(!sh(c, repo).ok, c);
+  sh(`echo x > /tmp/th-out-${process.pid}`, repo); assert.ok(!existsSync(`/tmp/th-out-${process.pid}`), "its /tmp is its own"); assert.ok(!existsSync(out));
+  assert.equal(readFileSync(join(repo, ".git/config"), "utf8"), config); assert.ok(!existsSync(join(home, "new")));
+});
+test("on Linux it can't see other programs, shared folders, services or secrets of the system", linux, () => {
+  const mark = `/tmp/th-canary-${process.pid}`; writeFileSync(mark, "canary-value");
+  try { for (const c of [`cat ${mark}`, `kill -0 ${process.pid}`, `cat /proc/${process.pid}/environ`, "cat /etc/shadow", "ls /run/user", "ls /run/docker.sock", "ls /run/dbus", "ls /var/run/docker.sock", "ls /sys/class", "(exec 3</dev/tty)", "unshare -U true", "bwrap --ro-bind / / true", "mount -t tmpfs x /mnt", "gh auth token", "test -e /dev/sda"]) assert.ok(!sh(c, repo).ok, c); } finally { rmSync(mark); }
+  assert.ok(Number(sh("ls -d /proc/[0-9]* | wc -l", repo).tail) < 12, "only its own programs"); assert.equal(sh("env | cut -d= -f1 | grep -ciE 'token|secret|api_key'", repo).tail, "0");
+  assert.equal(sh("grep CapEff /proc/self/status", repo).tail.split(/\s+/)[1], "0000000000000000");
+  writeFileSync(join(repo, "abs.py"), "import socket,sys\ns=socket.socket(socket.AF_UNIX); s.settimeout(3); s.connect(sys.argv[1])\n"); assert.ok(!sh("python3 abs.py /run/systemd/journal/stdout", repo).ok); assert.ok(!sh("python3 -c \"import socket;s=socket.create_connection(('127.0.0.1',22),3)\"", repo).ok, "not even this computer's own services");
 });
 test("it can't write outside the job, or change git's settings", mac, () => {
   const config = readFileSync(join(repo, ".git/config"), "utf8");
@@ -30,7 +43,7 @@ test("it can't reach the keychain, other apps or the donor's logins", mac, () =>
   for (const c of ["security find-generic-password -s 'gh:github.com'", "security find-internet-password -s github.com", "osascript -e 'tell application \"Finder\" to get name of startup disk'", "open -a Calculator", "launchctl submit -l org.tokenhero.canary -- /usr/bin/true", "pbpaste | grep -q .", "gh auth token"]) assert.ok(!sh(c, repo).ok, c);
   assert.equal(sh("env | cut -d= -f1 | grep -ciE 'token|secret|api_key'", repo).tail, "0");
 });
-test("tests get no network, and setup reaches the package sites only", mac, () => {
+test("tests get no network, and setup reaches the package sites only", both, () => {
   const get = (u) => `curl -sS -m 15 -o /dev/null ${u}`;
   assert.ok(!sh(get("https://pypi.org/simple/pip/"), repo).ok);
   assert.ok(sh(get("https://pypi.org/simple/pip/"), repo, { download: true }).ok, "a package site works during setup");
@@ -45,11 +58,11 @@ test("it can't read what the donor types, or the data of local databases", mac, 
   const r = spawnSync("script", ["-q", "/dev/null", process.execPath, "--input-type=module", "-e", probe, repo], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   assert.match(r.stdout, /RESULT \[false,false\]/, r.stdout + r.stderr);
 });
-test("nothing keeps running after a command ends", mac, () => {
+test("nothing keeps running after a command ends", both, () => {
   sh("(sleep 2; echo late > late.txt) &", repo); spawnSync("sleep", ["3"]); assert.ok(!existsSync(join(repo, "late.txt")));
 });
-test("a program that leaves its group is ended too, and nobody else's is", mac, () => {
-  const other = spawn("/bin/sleep", ["20"]);
+test("a program that leaves its group is ended too, and nobody else's is", both, () => {
+  const other = spawn("sleep", ["20"]);
   sh(`python3 -c "\nimport os,time\nif os.fork()==0:\n  os.setsid()\n  if os.fork()==0:\n    time.sleep(2); open('left','w').write('x')\n  os._exit(0)\n"`, repo);
   spawnSync("sleep", ["3.5"]); assert.ok(!existsSync(join(repo, "left"))); process.kill(other.pid, 0); other.kill();
 });

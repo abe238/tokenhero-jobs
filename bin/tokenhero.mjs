@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-import { cpSync, existsSync, mkdirSync, realpathSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULTS, ME, VERSION, configProblems, home, loadConfig, saveConfig } from "../lib/config.mjs";
-import { readUsage } from "../lib/usage.mjs";
+import { agentWorks, readUsage } from "../lib/usage.mjs";
 import { sandboxProblem } from "../lib/protect.mjs";
 import { decide } from "../lib/decide.mjs";
-import { NOT_LISTED, approve, available, context, history, send, waitingForMe } from "../lib/runner.mjs";
+import { NOT_LISTED, approve, available, context, history, loadJob, send, waitingForMe } from "../lib/runner.mjs";
 import { HOURLY_OFF, breaker, lock, work } from "../lib/loop.mjs";
 import { scheduleOff, scheduleOn, scheduled } from "../lib/schedule.mjs";
 import { sync } from "../lib/sync.mjs";
@@ -27,6 +27,7 @@ Start each of these with: ${ME}
   agree              read and accept the terms (only you can, not your agent)
   check              what you have left, when it resets, and when work would start
   jobs               jobs your agent could do now
+  show N             who asked for a job, and what for
   run --job N        do the job you picked, if it is time   (--force: don't wait for the reset)
   send N [--preview] send a checked fix to the maintainer, or read it first
   history            what your usage became
@@ -46,17 +47,19 @@ const number = (v, what) => { const n = Number(v); if (!Number.isInteger(n) || n
 function install() {
   // npx keeps this program in a folder it may clean up, so the hourly check needs its own copy.
   const app = join(home(), "app");
-  if (root !== app) { rmSync(app, { recursive: true, force: true }); mkdirSync(app, { recursive: true }); for (const f of ["bin", "lib", "skill", "package.json"]) cpSync(join(root, f), join(app, f), { recursive: true }); }
+  if (!existsSync(app) || realpathSync(app) !== root) { rmSync(app, { recursive: true, force: true }); mkdirSync(app, { recursive: true }); for (const f of ["bin", "lib", "skill", "package.json"]) cpSync(join(root, f), join(app, f), { recursive: true }); }
   for (const d of skillDirs()) { mkdirSync(d, { recursive: true }); cpSync(join(root, "skill", "SKILL.md"), join(d, "SKILL.md")); }
-  return join(app, "bin", "tokenhero.mjs");
+  // The installer from tokenhero.org writes a starter that also knows the tools it brought. That one stays.
+  const win = process.platform === "win32", starter = join(home(), "bin", win ? "tokenhero.cmd" : "tokenhero"), main = join(app, "bin", "tokenhero.mjs");
+  if (!existsSync(starter)) { mkdirSync(dirname(starter), { recursive: true }); writeFileSync(starter, win ? `@"${process.execPath}" "%~dp0..\\app\\bin\\tokenhero.mjs" %*\r\n` : `#!/bin/sh\nexec node "$(dirname "$0")/../app/bin/tokenhero.mjs" "$@"\n`, { mode: 0o755 }); }
+  return main;
 }
 
 const commands = {
   async agree() { await agree(context(cfg(), out), out); },
   async setup() {
-    const no = sandboxProblem(); if (no) throw new Error(no);
     for (const [bin, a, fix] of [["git", ["--version"], "Install git first."], ["gh", ["auth", "status"], "Install GitHub's command line tool (https://cli.github.com) and run `gh auth login`."]]) { try { run(bin, a); } catch { throw new Error(fix); } }
-    const has = (b) => { try { run(b, ["--version"]); return true; } catch { return false; } };
+    const has = (b) => agentWorks(b);
     const agent = value("agent") ?? ["claude", "codex"].find(has);
     if (!agent) throw new Error("TokenHero needs Claude Code or Codex on this computer, signed in to your plan.");
     const change = { agent, ...(value("keep") ? { reserve_pct: Number(value("keep")) } : {}) };
@@ -64,6 +67,7 @@ const commands = {
     saveConfig(change); breaker.good(); const script = install(), c = cfg();
     const hourly = flag("hourly") && context(c, out).rules.hourly; if (flag("hourly") && !hourly) out(HOURLY_OFF); if (hourly) scheduleOn(script);
     const ctx = context(c, out); if (!accepted(ctx)) { if (process.stdin.isTTY && process.stdout.isTTY) await agree(ctx, out); else out(NOT_ACCEPTED); }
+    const no = sandboxProblem(c.agent); if (no) return out(`TokenHero is set up. ${no}`);
     out(`Ready. Your ${agent === "claude" ? "Claude Code" : "Codex"} will do the work, and it stops when ${c.reserve_pct}% of your plan is left.`);
     out(scheduled() ? "It looks every hour whether your reset is close. Nothing else runs in between." : "Nothing runs on its own.");
     out(c.send === "ask" ? "You approve every pull request before it goes out." : "Pull requests go out once other people's agents have checked them.");
@@ -81,6 +85,11 @@ const commands = {
     const list = available(ctx);
     if (!list.length) out("There is no job for you right now.");
     for (const { role, s } of list) out(`${s.id}  ${role === "build" ? "build" : "check"}  ${s.title}  (${s.request.repo})`);
+  },
+  show() {
+    const s = loadJob(context(cfg(), out), number(args[1], "show")), q = s.request; if (!q?.repo) return out(`Job ${s.id} has not been approved, so there is nothing to work on.`);
+    out(`Job ${s.id}: ${s.title}\nWho needs it: ${q.who || "not said"}\nWhat is wrong: ${q.problem}\n${q.done_when ? `Done when: ${q.done_when}\n` : ""}Project: ${q.repo}, issue ${q.issue}\nWhere it stands: ${s.phase}\nEverything so far: ${s.url}`);
+    const no = sandboxProblem(loadConfig().agent); if (no) out(`\n${no}`);
   },
   async run() {
     // Each job is the donor's own choice, so nothing starts until they name one.
