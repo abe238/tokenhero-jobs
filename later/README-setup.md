@@ -4,7 +4,7 @@
 You need a Mac, [Node 20 or newer](https://nodejs.org), [GitHub's `gh`](https://cli.github.com) signed in, and a recent Claude Code or Codex signed in to your plan (tested with 2.1.358 and 0.180.0).
 
 ```bash
-npx github:abe238/tokenhero-jobs#v0.2.1 setup
+npx github:abe238/tokenhero-jobs#v0.2.2 setup
 ```
 
 That is one fixed version, not whatever is newest that day. It adds a skill to your agent. Tell it "work on TokenHero", or see for yourself what you have to spare:
