@@ -34,7 +34,7 @@ test("the agent never runs without its watcher, not even at the first moment", {
     // TokenHero is killed as soon as it has started its first program, whichever that is.
     const code = `import cp from "node:child_process"; import { syncBuiltinESMExports } from "node:module"; const real = cp.spawn; cp.spawn = (...a) => { real(...a); process.kill(process.pid, "SIGKILL"); }; syncBuiltinESMExports();
       const { runAgent } = await import(${JSON.stringify(new URL("../lib/agents.mjs", import.meta.url).href)}); runAgent({ agent: "claude", kind: "build", prompt: "", repoDir: ${JSON.stringify(join(dir, "repo"))}, jobDir: ${JSON.stringify(dir)}, until: Date.now() + 60000 });`;
-    await new Promise((r) => spawn(process.execPath, ["--input-type=module", "-e", code], { env: { ...process.env, TOKENHERO_CLAUDE: bin }, stdio: "ignore" }).on("exit", r)); return dir;
+    await new Promise((r) => spawn(process.execPath, ["--input-type=module", "-e", code], { env: { ...process.env, TOKENHERO_CLAUDE: bin }, stdio: "ignore" }).on("exit", (code, signal) => { r(signal); })).then((signal) => assert.equal(signal, "SIGKILL", "it got as far as starting a program")); return dir;
   }));
   await wait(4500); const marks = dirs.map((d) => join(d, "mark")), before = marks.map(size); await wait(700); assert.deepEqual(marks.map(size), before); for (const d of dirs) rmSync(d, { recursive: true, force: true });
 });
