@@ -17,7 +17,7 @@ scene("from a request to a pull request, with three different people", (w) => {
   assert.notEqual(w.th("bob", ["send", "7"]).code, 0);
   r = w.th("ann", ["send", "7", "--preview"]); assert.match(r.out, /Fixes #3/); assert.equal(w.read().repos["maker/app"].pulls.length, 0);
   r = w.th("ann", ["send", "7"]); assert.equal(r.code, 0, r.out); const pr = w.read().repos["maker/app"].pulls[0];
-  assert.match(pr.head, /^ann:tokenhero\/7-/); assert.match(pr.body, /AI disclosure/); assert.ok(!/@someone/.test(pr.body)); assert.equal(w.job().phase, "sent");
+  assert.match(pr.head, /^ann:tokenhero\/7-/); assert.match(pr.body, /AI disclosure/); assert.match(pr.body, /I found this request through \[tokenhero\.org\]\(https:\/\/tokenhero\.org\)\. An AI wrote this fix with my spare tokens\.\n\nagents-contributing: v1[^\n]*$/); assert.ok(!/would have lost/.test(pr.body)); assert.ok(!/@someone/.test(pr.body)); assert.equal(w.job().phase, "sent");
   assert.notEqual(w.th("ann", ["send", "7"]).code, 0); assert.equal(w.read().repos["maker/app"].pulls.length, 1);
 });
 scene("someone with Claude alone can finish a practice job, and the two checks use different models", (w) => {
