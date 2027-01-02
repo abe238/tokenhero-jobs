@@ -64,7 +64,7 @@ const commands = {
     try { run("git", ["--version"]); } catch { throw new Error("Install git first."); }
     run("gh", ["--version"]); try { run("gh", ["auth", "status"]); } catch { throw new Error(SIGN_IN); }
     const has = (b) => agentWorks(b);
-    const chosen = savedConfig().agent, agent = value("agent") ?? chosen ?? ["claude", "codex"].find(has); // whoever sets it up again, as after an update, keeps the agent they chose
+    const chosen = savedConfig().agent, agent = value("agent") ?? chosen ?? ["claude", "codex"].find((b) => has(b) && !sandboxProblem(b)) ?? ["claude", "codex"].find(has); // whoever sets it up again, as after an update, keeps the agent they chose
     if (["claude", "codex"].includes(agent) && !has(agent)) throw new Error(`You chose ${agent === "claude" ? "Claude Code" : "Codex"}, and it does not start on this computer. Nothing was changed. Install it${agent === chosen ? " again" : ""}, or choose the other one: ${ME} setup --agent ${agent === "claude" ? "codex" : "claude"}`);
     if (!agent) throw new Error("TokenHero needs Claude Code or Codex on this computer, signed in to your plan.");
     const change = { agent, ...(loadConfig().agent !== agent ? { model: null } : {}), ...(value("keep") ? { reserve_pct: Number(value("keep")) } : {}) };
