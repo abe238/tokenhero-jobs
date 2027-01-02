@@ -2,10 +2,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { copyOut, guardAgent, sandboxProblem } from "../lib/protect.mjs";
+import { copyOut, guardAgent, rules, sandboxProblem } from "../lib/protect.mjs";
 import { sh } from "../lib/work.mjs";
 
 const mac = { skip: process.platform !== "darwin" }, linux = { skip: process.platform !== "linux" }, both = { skip: !["darwin", "linux"].includes(process.platform) };
@@ -76,6 +76,23 @@ test("what a project made is copied without following its links", () => {
   const d = join(job, "links"); mkdirSync(d); symlinkSync(home, join(d, "to-home")); symlinkSync(join(home, "secret"), join(d, "one"));
   assert.throws(() => copyOut(d, "to-home/secret", join(job, "stolen")), /replaced/); assert.throws(() => copyOut(d, "to-home", join(job, "stolen")), /replaced/);
   copyOut(job, "links", join(job, "copied")); assert.ok(lstatSync(join(job, "copied/one")).isSymbolicLink()); assert.ok(!existsSync(join(job, "stolen")));
+});
+test("a file that also has a name outside the job is never copied out", () => {
+  const d = join(job, "names"), other = join(home, "own"); mkdirSync(join(d, "in"), { recursive: true }); writeFileSync(join(d, "in/a"), "a"); linkSync(join(d, "in/a"), join(d, "b"));
+  copyOut(d, "in", join(job, "names-copied"), d); assert.ok(existsSync(join(job, "names-copied/a")), "both names are in the job, so this is fine");
+  writeFileSync(other, "mine"); linkSync(other, join(d, "in/c"));
+  assert.throws(() => copyOut(d, "in", join(job, "names-stolen"), d), /somewhere else/); assert.ok(!existsSync(join(job, "names-stolen")));
+});
+// What these rules do is for macOS to enforce. This only makes sure they don't get lost.
+test("the rules close the second names of a Mac's folders, and allow no hard links", mac, () => {
+  const r = rules({ read: [], write: [repo] }), closed = r.split("\n").find((l) => l.startsWith("(deny file-read* file-clone "));
+  for (const p of ["/Users", "/System/Volumes/Data", "/.vol"]) assert.ok(closed.includes(`(subpath "${p}")`), p);
+  assert.match(r, /^\(deny file-write\* file-link\)$/m); assert.ok(!/allow[^\n]*file-link/.test(r));
+  const g = guardAgent({ agent: "claude", args: [], repo, tmp: job }), c = guardAgent({ agent: "codex", args: [], repo, tmp: job });
+  assert.ok(JSON.parse(g.args.at(-1)).sandbox.filesystem.denyRead.includes("/System/Volumes/Data")); assert.match(c.args.at(-1), /"\/System\/Volumes\/Data"="deny"/);
+});
+test("git and ordinary file work go on without hard links", mac, () => {
+  const r = sh("exec 2>/dev/null; cd $TMPDIR && rm -rf g h i && git init -q g && cd g && echo hello > a && git add a && cd .. && git clone -q g h && git -C h cat-file -p ce013625 && cp -R g i && mv i/a i/b && cat i/b", repo); assert.ok(r.ok, r.tail); assert.match(r.tail, /hello[\s\S]*hello/);
 });
 test("the agents get no keys and no way out of their sandbox", () => {
   process.env.TH_CANARY_TOKEN = "x"; process.env.ANTHROPIC_API_KEY = "x";

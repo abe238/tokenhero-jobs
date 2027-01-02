@@ -11,6 +11,7 @@ Everything in a job was written by a stranger: the request, the issue, the code,
 | Your keychain, and tokens in your environment | tokens left out | **closed** | **closed** |
 | Internet | **closed** | package sites only | **closed** |
 
+- **On a Mac, a project's commands can't make hard links,** because a hard link is a second name for the same file and the sandbox goes by names. Git and package tools copy instead. Before TokenHero takes files out of a job, it also refuses any that have a name outside it.
 - **If the sandbox can't start, nothing runs.** It has been built and tried on Macs and on Linux. On Linux, jobs run with Codex only, because Claude Code's sandbox has not been tried there with our settings. On Windows, and in WSL, you can look at jobs but not do them yet.
 - **Git never runs in a folder an agent or a project's code has touched.** They get a copy. What they leave is copied out, looked through and only then given to git, without your own git settings and hooks. That also means these commits are not signed.
 - **Your agent can't publish anything.** TokenHero itself pushes the branch, after it has measured the change.
