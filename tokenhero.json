@@ -1,6 +1,6 @@
 {
   "checks_needed": 2,
-  "min_version": "0.2.0",
+  "min_version": "0.2.3",
   "auto": false,
   "hourly": false,
   "requests": false,
