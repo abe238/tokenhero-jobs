@@ -39,6 +39,17 @@ Take away either one and it stops, even for a fix that is already built.
 
 TokenHero is free, and changes come as is. You decide what to use, and it is your responsibility once you merge it. If a change adds a new library, the pull request says so first and asks whether you're OK with it.
 
+## Update TokenHero
+
+On a Mac or Linux, run the same line that installed it. It replaces the program and keeps your settings, your sign-in and your history.
+
+```sh
+curl -fsSL https://tokenhero.org/install.sh | sh
+~/.tokenhero/bin/tokenhero setup
+```
+
+The second line also brings the short instructions for your AI up to date. An old version stops taking jobs when a newer one is needed, and says so.
+
 ## Work on TokenHero
 
 ```bash

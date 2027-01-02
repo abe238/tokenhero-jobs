@@ -1,6 +1,6 @@
 {
   "name": "tokenhero",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Give the AI usage you would lose at the next reset to open source work people asked for, and follow it to the pull request.",
   "type": "module",
   "bin": { "tokenhero": "bin/tokenhero.mjs" },

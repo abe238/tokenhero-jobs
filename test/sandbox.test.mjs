@@ -85,11 +85,14 @@ test("a file that also has a name outside the job is never copied out", () => {
 });
 // What these rules do is for macOS to enforce. This only makes sure they don't get lost.
 test("the rules close the second names of a Mac's folders, and allow no hard links or clones", mac, () => {
-  const r = rules({ read: [], write: [repo] }), closed = r.split("\n").find((l) => l.startsWith("(deny file-read* ("));
-  for (const p of ["/Users", "/System/Volumes/Data", "/.vol"]) assert.ok(closed.includes(`(subpath "${p}")`), p);
-  assert.match(r, /^\(deny file-write\* file-link file-clone\)$/m); assert.ok(!/allow[^\n]*file-(link|clone)/.test(r));
+  const r = rules({ read: [], write: [repo] }), closed = r.split("\n").find((l) => l.startsWith("(deny file-read* file-map-executable process-exec* ("));
+  for (const p of ["/Users", "/System/Volumes/Data", "/.vol", "/opt/homebrew/etc", "/usr/local/etc"]) assert.ok(closed.includes(`(subpath "${p}")`), p);
+  assert.match(r, /^\(deny file-write\* file-link file-clone\)$/m); assert.ok(!/allow[^\n]*file-(link|clone|search)/.test(r)); assert.match(r, /^\(deny [^\n]*file-search ipc-posix-shm\* ipc-sysv\*/m);
   const g = guardAgent({ agent: "claude", args: [], repo, tmp: job }), c = guardAgent({ agent: "codex", args: [], repo, tmp: job });
   assert.ok(JSON.parse(g.args.at(-1)).sandbox.filesystem.denyRead.includes("/System/Volumes/Data")); assert.match(c.args.at(-1), /"\/System\/Volumes\/Data"="deny"/);
+});
+test("safe connections and programs of the job's own still work with Homebrew's settings closed", mac, () => {
+  const r = sh("exec 2>&1; git --version && printf '#!/bin/sh\necho own\n' > own && chmod +x own && ./own && curl --version | head -1 && node -e 'require(\"tls\").createSecureContext(); console.log(\"tls\")'", repo); assert.ok(r.ok, r.tail); assert.match(r.tail, /own[\s\S]*curl[\s\S]*tls/);
 });
 test("git and ordinary file work go on without hard links", mac, () => {
   const r = sh("exec 2>/dev/null; cd $TMPDIR && rm -rf g h i && git init -q g && cd g && echo hello > a && git add a && cd .. && git clone -q g h && git -C h cat-file -p ce013625 && cp -R g i && mv i/a i/b && cat i/b", repo); assert.ok(r.ok, r.tail); assert.match(r.tail, /hello[\s\S]*hello/);
