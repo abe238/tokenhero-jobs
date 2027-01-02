@@ -30,7 +30,7 @@ scene("a pause during a job stops the next one, and so does a new allowance", (w
 scene("Codex is stopped at the reserve too, and an old reading is not trusted", (w) => {
   const home = join(w.root, "home-ann"), codex = join(w.root, "codex"), days = join(codex, "sessions"); for (const d of [home, days]) mkdirSync(d, { recursive: true });
   writeFileSync(join(home, "config.json"), JSON.stringify({ jobs_repo: "hero/jobs", agent: "codex", max_job_minutes: 1 }));
-  const say = (used) => JSON.stringify({ payload: { rate_limits: { primary: { used_percent: used, window_minutes: 10080, resets_at: Math.floor(Date.now() / 1000) + 18000 } } } });
+  const say = (used) => JSON.stringify({ timestamp: new Date().toISOString(), payload: { rate_limits: { primary: { used_percent: used, window_minutes: 10080, resets_at: Math.floor(Date.now() / 1000) + 18000 } } } });
   const old = join(days, "rollout-old.jsonl"); writeFileSync(old, say(40)); utimesSync(old, new Date(Date.now() - 72e5), new Date(Date.now() - 72e5));
   const bin = join(w.root, "bin/codex"), env = { TOKENHERO_CODEX: bin, CODEX_HOME: codex, TOKENHERO_POLL_MS: "200" };
   writeFileSync(bin, "#!/bin/sh\nexit 1\n", { mode: 0o755 }); assert.match(w.th("ann", ["run", "--job", "7"], env).out, /did not report how much/); assert.equal(w.job().timeline.length, 2);

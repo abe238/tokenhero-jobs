@@ -1,12 +1,13 @@
 // The first screen, the amount for one step, and stopping.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, readdirSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { test } from "node:test";
 import { BIN, scene } from "../fakes/world.mjs";
 import { amountOf, decideAmount } from "../lib/decide.mjs";
+import { runAgent } from "../lib/agents.mjs";
 import { DEFAULTS } from "../lib/config.mjs";
 import { amounts, publicList, questions, words } from "../lib/screen.mjs";
 import { tmpdir } from "node:os";
@@ -37,7 +38,7 @@ scene("the screen offers amounts and the job, and go starts it right away", (w) 
   assert.equal(s.left, 61); assert.equal(s.can_start, true); assert.deepEqual(s.questions.map((q) => q.header), ["Amount", "Job"]); assert.match(s.questions[0].options[0].label, /^Up to 51% \(Recommended\)$/); assert.match(s.text, /One job can start now/); assert.match(s.text, /a little past/); assert.deepEqual(s.requests, []);
   const g = screen(w, "ann", ["--job", "7", "--up-to", "25%"], far); fits(g.questions); assert.match(g.start, /tokenhero run --job 7 --up-to 25 --part build$/); assert.match(g.text, /up to 25%/); assert.equal(w.job().phase, "open", "asking starts nothing");
   for (const bad of ["57", "1e1", "0", "$(x)"]) assert.notEqual(w.th("ann", ["screen", "--json", "--job", "7", "--up-to", bad], far).code, 0);
-  assert.match(w.th("ann", ["run", "--job", "7"], far).out, /in case you still need it/); for (const bad of [["--up-to"], ["--up-to", "99"], ["--up-to", "1e1"], ["--force", "--up-to=99"], ["--force", "--upto", "5"], ["--force", "--up-to", "5", "--up-to=50"], ["--up-to", "5", "--part", "check"], ["--up-to", "5", "--part", "x"]]) w.th("ann", ["run", "--job", "7", ...bad], far); assert.equal(w.job().phase, "open", "without a good amount it waits, or refuses");
+  assert.match(w.th("ann", ["run", "--job", "7"], far).out, /in case you still need it/); for (const bad of [["--up-to"], ["--up-to", "99"], ["--up-to", "1e1"], ["--force", "--up-to=99"], ["--force", "--upto", "5"], ["--force", "--up-to", "5", "--up-to=50"], ["--up-to", "5", "--part", "check"], ["--up-to", "5", "--part", "x"], ["--force", "-up-to", "5"], ["--force", "up-to=5"], ["--force=false"], ["--force", "--up-to="], ["--scheduled"]]) w.th("ann", ["run", "--job", "7", ...bad], far); assert.equal(w.job().phase, "open", "without a good amount it waits, or refuses");
   assert.notEqual(w.th("ann", ["run", "--scheduled", "--up-to", "5"], far).code, 0);
   const r = w.th("ann", ["run", "--job", "7", "--up-to", "25"], far); assert.match(r.out, /up to 25%/); assert.equal(w.job().phase, "checking", r.out);
 });
@@ -93,7 +94,41 @@ test("a project can't pass for an answer, and every choice is a different one", 
 });
 test("with more than three jobs the others can be typed, and later requests have a screen of their own", () => {
   const s = { later: false, left: 61, can_start: true, running: false, waiting: [], kept: [], requests: [], more_from: null, amounts: amounts(61, 10), jobs: [1, 2, 3, 4, 5].map((job) => ({ job, project: "a", title: "b", part: "c" })) };
-  assert.match(questions(s)[1].options[3].description, /another job: 4, 5\./); assert.match(words(s), /Job 5/); assert.deepEqual(questions({ ...s, later: true }), []); assert.match(words({ ...s, later: true }), /no more requests/); assert.match(words({ ...s, later: true, list_missing: true }), /could not be read/);
+  assert.match(questions(s)[1].options[3].description, /another job: 4 \(a: b\. c\), 5 /); assert.match(words(s), /Job 5/); assert.deepEqual(questions({ ...s, later: true }), []); assert.match(words({ ...s, later: true }), /no more requests/); assert.match(words({ ...s, later: true, list_missing: true }), /could not be read/);
+});
+scene("a go for a job that changed meanwhile starts nothing", (w) => {
+  const r = w.th("ann", ["screen", "--json", "--job", "7", "--up-to", "20", "--part", "check"]); assert.notEqual(r.code, 0); assert.match(r.out, /has changed since you picked it/);
+});
+scene("stopped while the change is being sent, it hands the job back", async (w) => {
+  w.th("ann", ["pause"]); w.th("ann", ["resume"]);
+  const c = spawn(process.execPath, [BIN, "run", "--job", "7", "--up-to", "20"], { env: w.environ("ann", { FAKE_AGENT: "good", FAKE_SLOW: "1" }), stdio: ["ignore", "pipe", "pipe"], detached: true }); let o = ""; for (const s of [c.stdout, c.stderr]) s.on("data", (d) => { o += d; }); const ended = new Promise((r) => c.on("exit", r));
+  for (let i = 0; i < 300 && !existsSync(join(w.root, "slow")); i++) await wait(100); assert.ok(existsSync(join(w.root, "slow")), o);
+  process.kill(-c.pid, "SIGINT"); await wait(200); process.kill(-c.pid, "SIGINT");
+  for (let i = 0; i < 100 && readFileSync(join(w.root, "slow"), "utf8") === "forks"; i++) await wait(50); process.kill(-c.pid, "SIGINT"); await ended; // while it hands the job back
+  assert.match(o, /You stopped it/); assert.equal(w.job().phase, "open", o); assert.ok(!w.job().timeline.some((e) => e.type === "submitted"));
+});
+scene("before another job starts, the plan is read again", (w) => {
+  const r = w.th("ann", ["run", "--scheduled"], { FAKE_AGENT: "good", FAKE_LATER: join(w.root, "later"), FAKE_BURN: "96" }); assert.equal(w.job().phase, "checking", r.out); assert.doesNotMatch(r.out, /No more jobs/); assert.match(r.out, /keep/i);
+});
+test("a program in the sandbox ends when TokenHero itself is gone", { skip: process.platform !== "darwin" && process.platform !== "linux" }, async () => {
+  const d = mkdtempSync(join(tmpdir(), "th-gone-")), at = (f) => new URL(`../lib/${f}`, import.meta.url).href;
+  try {
+    const c = spawn(process.execPath, ["--input-type=module", "-e", `import { sh } from ${JSON.stringify(at("work.mjs"))}; sh("echo $$ > started; sleep 30; echo late > late", ${JSON.stringify(d)});`], { env: { ...process.env, TOKENHERO_HOME: join(d, "h") }, stdio: "ignore" });
+    for (let i = 0; i < 100 && !existsSync(join(d, "started")); i++) await wait(100); assert.ok(existsSync(join(d, "started")));
+    const boxed = () => spawnSync("ps", ["-axo", "command"], { encoding: "utf8" }).stdout.split("\n").filter((l) => l.includes("boxed.mjs") && l.includes(d)).length; assert.ok(boxed() > 0);
+    c.kill("SIGKILL"); for (let i = 0; i < 50 && boxed(); i++) await wait(100); assert.equal(boxed(), 0);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+test("Codex may run a long test, but not finish things for minutes without a reading", async () => {
+  const run = async (act) => {
+    const d = mkdtempSync(join(tmpdir(), "th-codex-")), repo = join(d, "repo"), ses = join(d, "sessions"), old = { ...process.env }; mkdirSync(repo); mkdirSync(ses, { recursive: true });
+    const file = join(ses, "rollout-2027-01-02T00-00-00-abc.jsonl"), line = JSON.stringify({ timestamp: new Date().toISOString(), payload: { type: "token_count", rate_limits: { primary: { used_percent: 40, window_minutes: 10080, resets_at: Math.floor(Date.now() / 1000) + 90000 } } } });
+    writeFileSync(join(d, "codex"), `#!/bin/sh\ncat > /dev/null\necho '{"type":"thread.started","thread_id":"abc"}'\nsleep 1\n${act === "busy" ? 'for i in 1 2 3 4 5 6 7 8; do echo \'{"type":"item.completed"}\'; sleep 0.5; done' : "sleep 4"}\n`, { mode: 0o755 }); writeFileSync(file, line + "\n");
+    Object.assign(process.env, { CODEX_HOME: d, TOKENHERO_CODEX: join(d, "codex"), TOKENHERO_ASK_MS: "300", TOKENHERO_POLL_MS: "100", TOKENHERO_HOME: join(d, "h") });
+    try { return (await runAgent({ agent: "codex", kind: "build", prompt: "x", repoDir: repo, jobDir: d, window: "seven_day", stopAt: 90, until: Date.now() + 60_000 })).stopped; }
+    finally { for (const k of ["CODEX_HOME", "TOKENHERO_CODEX", "TOKENHERO_ASK_MS", "TOKENHERO_POLL_MS", "TOKENHERO_HOME"]) old[k] === undefined ? delete process.env[k] : (process.env[k] = old[k]); rmSync(d, { recursive: true, force: true }); }
+  };
+  assert.equal(await run("quiet"), null); assert.equal(await run("busy"), "blind");
 });
 scene("another AI can take over, if it starts", (w) => {
   const conf = () => JSON.parse(readFileSync(join(w.root, "home-ann/config.json"), "utf8")); w.th("ann", ["set", "model", "opus"]);

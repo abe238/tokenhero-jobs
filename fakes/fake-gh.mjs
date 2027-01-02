@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // A tiny GitHub in one JSON file, answering the calls TokenHero makes through `gh`. Only for tests.
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const FILE = process.env.FAKE_GH, db = JSON.parse(readFileSync(FILE, "utf8")), a = process.argv.slice(2);
 const save = () => writeFileSync(FILE, JSON.stringify(db));
@@ -18,6 +18,8 @@ const repo = db.repos[m[1]], rest = m[2] ?? ""; if (!repo) missing();
 const now = () => new Date((db.clock = (db.clock ?? Date.now()) + 1000)).toISOString();
 if (!rest) reply({ default_branch: "main", archived: false, owner: { login: m[1].split("/")[0] }, permissions: { push: m[1].startsWith(user + "/") || db.pushers?.includes(user) } });
 if (rest === "issues") reply(Object.values(repo.issues).map((i) => ({ ...i, comments: i.log.length })).filter((i) => i.labels.some((l) => l.name === "request")));
+// A slow connection: making a fork, and every comment after it.
+const mark = `${db.root}/slow`; if (process.env.FAKE_SLOW && (rest === "forks" || (method === "POST" && existsSync(mark)))) { writeFileSync(mark, rest); await new Promise((r) => setTimeout(r, 2000)); }
 let n;
 if ((n = /^issues\/(\d+)$/.exec(rest))) { const i = repo.issues[n[1]]; i ? reply(i) : missing(); }
 if ((n = /^issues\/(\d+)\/comments$/.exec(rest))) {
