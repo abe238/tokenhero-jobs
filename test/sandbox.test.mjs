@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { copyOut, guardAgent, rules, sandboxProblem } from "../lib/protect.mjs";
@@ -78,16 +78,16 @@ test("what a project made is copied without following its links", () => {
   copyOut(job, "links", join(job, "copied")); assert.ok(lstatSync(join(job, "copied/one")).isSymbolicLink()); assert.ok(!existsSync(join(job, "stolen")));
 });
 test("a file that also has a name outside the job is never copied out", () => {
-  const d = join(job, "names"), other = join(job, "own"); mkdirSync(join(d, "in"), { recursive: true }); writeFileSync(join(d, "in/a"), "a"); linkSync(join(d, "in/a"), join(d, "b"));
+  const d = join(job, "names"), other = join(job, "own"); mkdirSync(join(d, "in"), { recursive: true }); mkdirSync(join(d, "shut"), { mode: 0 }); writeFileSync(join(d, "in/a"), "a"); linkSync(join(d, "in/a"), join(d, "b"));
   copyOut(d, "in", join(job, "names-copied"), d); assert.ok(existsSync(join(job, "names-copied/a")), "both names are in the job, so this is fine");
   writeFileSync(other, "mine"); linkSync(other, join(d, "in/c"));
-  assert.throws(() => copyOut(d, "in", join(job, "names-stolen"), d), /somewhere else/); assert.ok(!existsSync(join(job, "names-stolen")));
+  assert.throws(() => copyOut(d, "in", join(job, "names-stolen"), d), /somewhere else/); assert.ok(!existsSync(join(job, "names-stolen"))); chmodSync(join(d, "shut"), 0o700);
 });
 // What these rules do is for macOS to enforce. This only makes sure they don't get lost.
-test("the rules close the second names of a Mac's folders, and allow no hard links", mac, () => {
-  const r = rules({ read: [], write: [repo] }), closed = r.split("\n").find((l) => l.startsWith("(deny file-read* file-clone "));
+test("the rules close the second names of a Mac's folders, and allow no hard links or clones", mac, () => {
+  const r = rules({ read: [], write: [repo] }), closed = r.split("\n").find((l) => l.startsWith("(deny file-read* ("));
   for (const p of ["/Users", "/System/Volumes/Data", "/.vol"]) assert.ok(closed.includes(`(subpath "${p}")`), p);
-  assert.match(r, /^\(deny file-write\* file-link\)$/m); assert.ok(!/allow[^\n]*file-link/.test(r));
+  assert.match(r, /^\(deny file-write\* file-link file-clone\)$/m); assert.ok(!/allow[^\n]*file-(link|clone)/.test(r));
   const g = guardAgent({ agent: "claude", args: [], repo, tmp: job }), c = guardAgent({ agent: "codex", args: [], repo, tmp: job });
   assert.ok(JSON.parse(g.args.at(-1)).sandbox.filesystem.denyRead.includes("/System/Volumes/Data")); assert.match(c.args.at(-1), /"\/System\/Volumes\/Data"="deny"/);
 });
