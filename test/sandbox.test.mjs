@@ -104,11 +104,15 @@ test("the agents get no keys and no way out of their sandbox", () => {
   delete process.env.TH_CANARY_TOKEN; delete process.env.ANTHROPIC_API_KEY;
 });
 
+const programAt = (home, bin) => { if (!existsSync(bin)) writeFileSync(bin, ""); const r = spawnSync(process.execPath, ["--input-type=module", "-e", `import { programOf } from ${JSON.stringify(new URL("../lib/protect.mjs", import.meta.url).href)}; process.stdout.write(JSON.stringify(programOf(${JSON.stringify(bin)})));`], { env: { ...process.env, HOME: home }, encoding: "utf8" }); return JSON.parse(r.stdout); };
 test("a home folder in an unusual place stays closed, and so does a tool folder that leads to private files", mac, () => {
   const odd = realpathSync(mkdtempSync(join(tmpdir(), "th-odd-"))), mine = join(odd, "me"), work = join(odd, "job/repo"); for (const d of [join(mine, ".cargo"), join(mine, "Documents"), join(mine, ".pyenv/versions"), work]) mkdirSync(d, { recursive: true });
   symlinkSync(join(mine, "Documents"), join(mine, ".cargo/bin"));
   const script = `import { guardCommand, rules } from ${JSON.stringify(new URL("../lib/protect.mjs", import.meta.url).href)}; const g = guardCommand("true", ${JSON.stringify(work)}); process.stdout.write(g.args[1]);`;
+  writeFileSync(join(mine, "Documents/codex"), ""); mkdirSync(join(mine, ".local/bin"), { recursive: true }); symlinkSync(join(mine, "Documents/codex"), join(mine, ".local/bin/codex")); const only = programAt(mine, join(mine, ".cargo/bin/codex")), linked = programAt(mine, join(mine, ".local/bin/codex")), fine = programAt(mine, join(mine, ".pyenv/versions/codex"));
+  for (const d of ["Work/private", "go", ".codex/packages/one"]) mkdirSync(join(mine, d), { recursive: true }); symlinkSync(join(mine, "Work/private"), join(mine, ".bun")); symlinkSync(join(mine, "Work/private"), join(mine, "Work/private/bin")); symlinkSync(mine, join(mine, "go/bin"));
+  assert.deepEqual(programAt(mine, join(mine, "Work/codex")), [join(mine, "Work/codex")], "nor with the folder around it"); assert.deepEqual(programAt(mine, join(mine, ".codex/packages/one/codex")), [join(mine, ".codex/packages/one")], "an ordinary install keeps its own folder");
   const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], { env: { ...process.env, HOME: mine }, encoding: "utf8" }), box = JSON.parse(r.stdout); rmSync(odd, { recursive: true, force: true });
   assert.ok(box.closed.includes(mine), "the program that starts the sandbox is told which home to close"); assert.ok(rules(box).split("\n").some((l) => l.startsWith("(deny file-read* file-map") && l.includes(`(subpath "${mine}")`)));
-  assert.deepEqual(box.read, [join(mine, ".pyenv/versions")], "the folder that leads to documents is left out");
+  assert.deepEqual(box.read, [join(mine, ".local/bin"), join(mine, ".pyenv/versions")], "the folder that leads to documents is left out"); assert.deepEqual([only, linked, fine], [[join(mine, "Documents/codex")], [join(mine, "Documents/codex")], [join(mine, ".pyenv/versions")]], "nor does it come back with a program in it");
 });
