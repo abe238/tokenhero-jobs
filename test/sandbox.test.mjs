@@ -79,15 +79,15 @@ test("what a project made is copied without following its links", () => {
 });
 test("a file that also has a name outside the job is never copied out", () => {
   const d = join(job, "names"), other = join(job, "own"); mkdirSync(join(d, "in"), { recursive: true }); mkdirSync(join(d, "shut"), { mode: 0 }); writeFileSync(join(d, "in/a"), "a"); linkSync(join(d, "in/a"), join(d, "b"));
-  copyOut(d, "in", join(job, "names-copied"), d); assert.ok(existsSync(join(job, "names-copied/a")), "both names are in the job, so this is fine");
+  copyOut(d, "in", join(job, "names-copied"), d); if (existsSync(join(d, "IN"))) copyOut(d, "IN", join(job, "names-case"), d); assert.ok(existsSync(join(job, "names-copied/a")), "both names are in the job, so this is fine");
   writeFileSync(other, "mine"); linkSync(other, join(d, "in/c"));
-  assert.throws(() => copyOut(d, "in", join(job, "names-stolen"), d), /somewhere else/); assert.ok(!existsSync(join(job, "names-stolen"))); chmodSync(join(d, "shut"), 0o700);
+  assert.throws(() => copyOut(d, "in", join(job, "names-stolen"), d), /somewhere else/); if (existsSync(join(d, "IN"))) assert.throws(() => copyOut(d, "IN", join(job, "names-stolen"), d), /somewhere else/, "the same folder in other letters is not a second name"); assert.ok(!existsSync(join(job, "names-stolen"))); chmodSync(join(d, "shut"), 0o700);
 });
 // What these rules do is for macOS to enforce. This only makes sure they don't get lost.
 test("the rules close the second names of a Mac's folders, and allow no hard links or clones", mac, () => {
-  const r = rules({ read: [], write: [repo] }), closed = r.split("\n").find((l) => l.startsWith("(deny file-read* file-map-executable process-exec* ("));
+  const r = rules({ read: [], data: ["/opt/homebrew/etc/fonts"], write: [repo] }), closed = r.split("\n").find((l) => l.startsWith("(deny file-read* file-map-executable process-exec* ("));
   for (const p of ["/Users", "/System/Volumes/Data", "/.vol", "/opt/homebrew/etc", "/usr/local/etc"]) assert.ok(closed.includes(`(subpath "${p}")`), p);
-  assert.match(r, /^\(deny file-write\* file-link file-clone\)$/m); assert.ok(!/allow[^\n]*file-(link|clone|search)/.test(r)); assert.match(r, /^\(deny [^\n]*file-search ipc-posix-shm\* ipc-sysv\*/m);
+  assert.match(r, /^\(deny file-write\* file-link file-clone\)$/m); assert.ok(!/allow[^\n]*file-(link|clone|search)/.test(r)); assert.match(r, /^\(allow file-read\* \(subpath "\/opt\/homebrew\/etc\/fonts"\)\)$/m, "settings are to read, not to run"); assert.match(r, /^\(deny [^\n]*file-search ipc-posix-shm\* ipc-sysv\*/m);
   const g = guardAgent({ agent: "claude", args: [], repo, tmp: job }), c = guardAgent({ agent: "codex", args: [], repo, tmp: job });
   assert.ok(JSON.parse(g.args.at(-1)).sandbox.filesystem.denyRead.includes("/System/Volumes/Data")); assert.match(c.args.at(-1), /"\/System\/Volumes\/Data"="deny"/);
 });
