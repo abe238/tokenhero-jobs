@@ -123,12 +123,17 @@ test("Codex may run a long test, but not finish things for minutes without a rea
   const run = async (act) => {
     const d = mkdtempSync(join(tmpdir(), "th-codex-")), repo = join(d, "repo"), ses = join(d, "sessions"), old = { ...process.env }; mkdirSync(repo); mkdirSync(ses, { recursive: true });
     const file = join(ses, "rollout-2027-01-02T00-00-00-abc.jsonl"), line = JSON.stringify({ timestamp: new Date().toISOString(), payload: { type: "token_count", rate_limits: { primary: { used_percent: 40, window_minutes: 10080, resets_at: Math.floor(Date.now() / 1000) + 90000 } } } });
-    writeFileSync(join(d, "codex"), `#!/bin/sh\ncat > /dev/null\necho '{"type":"thread.started","thread_id":"abc"}'\nsleep 1\n${act === "busy" ? 'for i in 1 2 3 4 5 6 7 8; do echo \'{"type":"item.completed"}\'; sleep 0.5; done' : "sleep 4"}\n`, { mode: 0o755 }); writeFileSync(file, line + "\n");
+    writeFileSync(join(d, "codex"), `#!/bin/sh\ncat > /dev/null\necho '{"type":"thread.started","thread_id":"abc"}'\nsleep 1\n${act === "busy" ? 'for i in 1 2 3 4 5 6 7 8; do echo \'{"type":"item.started","item":{"id":"a"}}\'; echo \'{"type":"item.completed","item":{"id":"a"}}\'; sleep 0.5; done' : `echo '{"type":"item.started","item":{"id":"t"}}'; echo '{"type":"item.started","item":{"id":"q"}}'; echo '{"type":"item.completed","item":{"id":"q"}}'; sleep 4`}\n`, { mode: 0o755 }); writeFileSync(file, line + "\n");
     Object.assign(process.env, { CODEX_HOME: d, TOKENHERO_CODEX: join(d, "codex"), TOKENHERO_ASK_MS: "300", TOKENHERO_POLL_MS: "100", TOKENHERO_HOME: join(d, "h") });
     try { return (await runAgent({ agent: "codex", kind: "build", prompt: "x", repoDir: repo, jobDir: d, window: "seven_day", stopAt: 90, until: Date.now() + 60_000 })).stopped; }
     finally { for (const k of ["CODEX_HOME", "TOKENHERO_CODEX", "TOKENHERO_ASK_MS", "TOKENHERO_POLL_MS", "TOKENHERO_HOME"]) old[k] === undefined ? delete process.env[k] : (process.env[k] = old[k]); rmSync(d, { recursive: true, force: true }); }
   };
   assert.equal(await run("quiet"), null); assert.equal(await run("busy"), "blind");
+});
+scene("an option a command doesn't know changes nothing", (w) => {
+  w.th("ann", ["pause"]); w.th("ann", ["resume"]); const conf = join(w.root, "home-ann/config.json"), before = readFileSync(conf, "utf8");
+  for (const a of [["remove", "--dry-run"], ["remove", "--help"], ["pause", "--off"], ["set", "reserve_pct", "20", "--x"], ["use", "codex", "--now"], ["stop", "x"]]) { const r = w.th("ann", a); assert.equal(r.code, 2, r.out); assert.match(r.out, /Nothing was started or changed/); }
+  assert.equal(readFileSync(conf, "utf8"), before); w.th("ann", ["set", "reserve_pct", "20"]); assert.equal(JSON.parse(readFileSync(conf, "utf8")).reserve_pct, 20);
 });
 scene("another AI can take over, if it starts", (w) => {
   const conf = () => JSON.parse(readFileSync(join(w.root, "home-ann/config.json"), "utf8")); w.th("ann", ["set", "model", "opus"]);
