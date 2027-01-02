@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { decide, learnBurn } from "../lib/decide.mjs";
 import { fromClaudeStream, fromCodexSession } from "../lib/usage.mjs";
 import { DEFAULTS, configProblems } from "../lib/config.mjs";
-import { decode, encode, fold as read } from "../lib/state.mjs";
+import { sameModel, decode, encode, fold as read } from "../lib/state.mjs";
 import { parseConsent, rulesFrom } from "../lib/project.mjs";
 import { outOfBounds } from "../lib/policy.mjs";
 import { calm } from "../lib/text.mjs";
@@ -149,3 +149,9 @@ test("pages never run what someone typed", () => {
   const html = jobPage(s, { site: "https://x/", jobs_repo: "a/b" }); assert.ok(!html.includes("<script>alert") && !html.includes("<img")); assert.equal((ring(3).match(/class="on"/g) ?? []).length, 3);
 });
 test("the hourly timer is a timer: it never keeps itself alive", () => { const p = plist({ node: "/n", script: "/a & b", path: "/bin", dir: "/d" }); assert.ok(p.includes("StartInterval") && !p.includes("KeepAlive") && p.includes("/a &amp; b")); });
+
+test("a short model name and the full one are the same model", () => {
+  const c = (model) => ({ agent: "claude", model });
+  for (const [a, b] of [["sonnet", "claude-sonnet-5-6"], [null, "claude-sonnet-5-6"], [null, "sonnet"], ["claude-opus-5-6[1m]", "opus"]]) assert.ok(sameModel(c(a), c(b)) && sameModel(c(b), c(a)), `${a} ${b}`);
+  assert.ok(!sameModel(c("opus"), c("claude-sonnet-5-6"))); assert.ok(!sameModel(c("sonnet"), { agent: "codex", model: "sonnet" })); assert.ok(!sameModel({ agent: "codex", model: "gpt-6.3" }, { agent: "codex", model: "gpt-6.3-mini" }));
+});

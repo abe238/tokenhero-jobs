@@ -1,14 +1,15 @@
 // The first screen, the amount for one step, and stopping.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { test } from "node:test";
 import { BIN, scene } from "../fakes/world.mjs";
 import { amountOf, decideAmount } from "../lib/decide.mjs";
 import { DEFAULTS } from "../lib/config.mjs";
-import { amounts } from "../lib/screen.mjs";
+import { amounts, publicList, questions, words } from "../lib/screen.mjs";
+import { tmpdir } from "node:os";
 import { draw, press } from "../lib/keys.mjs";
 
 const plan = (used, more = []) => ({ source: "x", windows: [{ name: "seven_day", used, resetsAt: Date.now() + 70 * 3_600_000 }, ...more], paid: false, refused: false });
@@ -22,7 +23,7 @@ test("an amount is a whole percent and nothing else", () => {
 });
 test("an amount skips the waiting, and nothing else", () => {
   const d = (used, n, more, cfg) => decideAmount(plan(used, more), { ...DEFAULTS, ...cfg }, Date.now(), n);
-  assert.deepEqual([d(39, 25).go, d(39, 25).stopAt], [true, 64]); assert.equal(d(39, 56).stopAt, 95); assert.equal(d(39, 57).code, "amount"); assert.equal(d(39.4, 55).go, true); assert.equal(d(39.4, 56).go, false);
+  assert.deepEqual([d(39, 25).go, d(39, 25).stopAt], [true, 64]); assert.equal(d(39, 56).stopAt, 95); assert.equal(d(39, 57).code, "amount"); assert.equal(d(39.4, 55).go, true); assert.equal(d(39.4, 56).go, false); assert.equal(d(39.05, 56).go, false); assert.equal(d(94.05, 1).code, "reserve"); assert.equal(d(94, 1).stopAt, 95); assert.equal(decideAmount({ ...plan(39), windows: [{ name: "seven_day", used: 39, resetsAt: Date.now() + 169.5 * 3_600_000 }] }, DEFAULTS, Date.now(), 5).go, true, "right after a reset too");
   assert.equal(d(95, 1).code, "reserve"); assert.equal(d(39, 5, [], { paused: true }).code, "paused"); assert.equal(d(39, 5, [{ name: "five_hour", used: 81, resetsAt: Date.now() + 9e6 }]).code, "short-window");
   assert.equal(decideAmount({ ...plan(39), paid: true }, DEFAULTS, Date.now(), 5).code, "paid"); assert.equal(decideAmount({ ...plan(39), refused: true }, DEFAULTS, Date.now(), 5).code, "limit");
 });
@@ -34,9 +35,9 @@ test("the suggested amounts always leave something", () => {
 scene("the screen offers amounts and the job, and go starts it right away", (w) => {
   const far = { FAKE_HOURS: 70, FAKE_USED: 39, FAKE_AGENT: "good" }, s = screen(w, "ann", [], far); fits(s.questions);
   assert.equal(s.left, 61); assert.equal(s.can_start, true); assert.deepEqual(s.questions.map((q) => q.header), ["Amount", "Job"]); assert.match(s.questions[0].options[0].label, /^Up to 51% \(Recommended\)$/); assert.match(s.text, /One job can start now/); assert.match(s.text, /a little past/); assert.deepEqual(s.requests, []);
-  const g = screen(w, "ann", ["--job", "7", "--up-to", "25%"], far); fits(g.questions); assert.match(g.start, /tokenhero run --job 7 --up-to 25$/); assert.match(g.text, /up to 25%/); assert.equal(w.job().phase, "open", "asking starts nothing");
+  const g = screen(w, "ann", ["--job", "7", "--up-to", "25%"], far); fits(g.questions); assert.match(g.start, /tokenhero run --job 7 --up-to 25 --part build$/); assert.match(g.text, /up to 25%/); assert.equal(w.job().phase, "open", "asking starts nothing");
   for (const bad of ["57", "1e1", "0", "$(x)"]) assert.notEqual(w.th("ann", ["screen", "--json", "--job", "7", "--up-to", bad], far).code, 0);
-  assert.match(w.th("ann", ["run", "--job", "7"], far).out, /in case you still need it/); for (const bad of [["--up-to"], ["--up-to", "99"], ["--up-to", "1e1"]]) w.th("ann", ["run", "--job", "7", ...bad], far); assert.equal(w.job().phase, "open", "without a good amount it waits, or refuses");
+  assert.match(w.th("ann", ["run", "--job", "7"], far).out, /in case you still need it/); for (const bad of [["--up-to"], ["--up-to", "99"], ["--up-to", "1e1"], ["--force", "--up-to=99"], ["--force", "--upto", "5"], ["--force", "--up-to", "5", "--up-to=50"], ["--up-to", "5", "--part", "check"], ["--up-to", "5", "--part", "x"]]) w.th("ann", ["run", "--job", "7", ...bad], far); assert.equal(w.job().phase, "open", "without a good amount it waits, or refuses");
   assert.notEqual(w.th("ann", ["run", "--scheduled", "--up-to", "5"], far).code, 0);
   const r = w.th("ann", ["run", "--job", "7", "--up-to", "25"], far); assert.match(r.out, /up to 25%/); assert.equal(w.job().phase, "checking", r.out);
 });
@@ -68,6 +69,32 @@ for (const how of ["stop", "SIGINT"]) scene(`a running step ends on ${how}, and 
   await ended; assert.ok(Date.now() - t < 15_000); assert.match(o, /You stopped it/); assert.equal(w.job().phase, "open"); assert.equal(w.job().attempts, 0); assert.ok(!existsSync(join(w.root, "home-ann/stop")) && !existsSync(join(w.root, "home-ann/running.pid")));
   w.th("ann", ["run", "--job", "7", "--up-to", "20"], { FAKE_AGENT: "good" }); assert.equal(w.job().phase, "checking", "a stop does not last");
 });
+// "all" is Ctrl+C in a terminal, which every program of the run gets. "one" is a signal to TokenHero alone, which it hears after the command.
+for (const how of ["stop", "all", "one"]) scene(`nothing is sent when it is stopped during the project's own tests (${how})`, async (w) => {
+  w.th("ann", ["pause"]); w.th("ann", ["resume"]);
+  const c = spawn(process.execPath, [BIN, "run", "--job", "7", "--up-to", "20"], { env: w.environ("ann", { FAKE_AGENT: "good" }), stdio: ["ignore", "pipe", "pipe"], detached: true }); let o = ""; for (const s of [c.stdout, c.stderr]) s.on("data", (d) => { o += d; }); const ended = new Promise((r) => c.on("exit", r));
+  const jobs = join(w.root, "home-ann/jobs"), log = () => (existsSync(jobs) ? readdirSync(jobs) : []).map((d) => join(jobs, d, "build.jsonl")).filter(existsSync).map((f) => readFileSync(f, "utf8")).join("");
+  for (let i = 0; i < 200 && !log().includes('"result"'); i++) await wait(100); await wait(1500);
+  const t = Date.now(); if (how === "stop") w.th("ann", ["stop"], { FAKE_AGENT: "good" }); else if (how === "all") { process.kill(-c.pid, "SIGINT"); await wait(100); try { process.kill(-c.pid, "SIGINT"); } catch {} } else c.kill("SIGTERM");
+  await ended; assert.ok(Date.now() - t < (how === "one" ? 40_000 : 10_000), String(Date.now() - t)); assert.match(o, /You stopped it/); assert.equal(w.job().phase, "open", o); assert.equal(w.job().attempts, 0); assert.ok(!w.job().timeline.some((e) => e.type === "submitted")); assert.ok(!existsSync(join(w.root, "home-ann/running.pid")));
+}, undefined, "sleep 8; node test/app.test.js");
+scene("a stop that comes too late doesn't touch the next run, and a dead run's lock is cleared", (w) => {
+  w.th("ann", ["pause"]); w.th("ann", ["resume"]); const h = join(w.root, "home-ann"); writeFileSync(join(h, "stop"), "999999"); writeFileSync(join(h, "running.pid"), "999999");
+  w.th("ann", ["run", "--job", "7", "--up-to", "20"], { FAKE_AGENT: "good" }); assert.equal(w.job().phase, "checking"); assert.ok(!existsSync(join(h, "running.pid")) && !existsSync(join(h, "running.pid.clearing")));
+});
+test("a project can't pass for an answer, and every choice is a different one", async () => {
+  const d = mkdtempSync(join(tmpdir(), "th-list-")), f = join(d, "l.json"), old = process.env.TOKENHERO_LIST; process.env.TOKENHERO_LIST = f;
+  try {
+    writeFileSync(f, JSON.stringify({ projects: [["a/x", "None of these"], ["b/x", "Same"], ["c/x", "Same"], ["d/x", " "]].map(([repo, name]) => ({ repo, name, does: "x" })), jobs: ["a", "b", "c"].map((o) => ({ id: `${o}/x#2`, repo: `${o}/x`, title: "t" })) }));
+    const l = await publicList(), q = questions({ can_start: false, more_from: null, requests: l.map((r, i) => ({ n: i + 1, ...r })) })[0].options.map((o) => o.label); assert.deepEqual(q, ["None of these #2", "b/x#2", "c/x#2", "None of these"]);
+    writeFileSync(f, JSON.stringify({ projects: [{ repo: "d/x", name: " ", does: "x" }], jobs: [{ id: "d/x#1", repo: "d/x", title: "t" }] })); assert.equal((await publicList())[0].project, "x");
+    writeFileSync(f, " ".repeat(3 << 20)); assert.equal(await publicList(), null);
+  } finally { if (old === undefined) delete process.env.TOKENHERO_LIST; else process.env.TOKENHERO_LIST = old; rmSync(d, { recursive: true, force: true }); }
+});
+test("with more than three jobs the others can be typed, and later requests have a screen of their own", () => {
+  const s = { later: false, left: 61, can_start: true, running: false, waiting: [], kept: [], requests: [], more_from: null, amounts: amounts(61, 10), jobs: [1, 2, 3, 4, 5].map((job) => ({ job, project: "a", title: "b", part: "c" })) };
+  assert.match(questions(s)[1].options[3].description, /another job: 4, 5\./); assert.match(words(s), /Job 5/); assert.deepEqual(questions({ ...s, later: true }), []); assert.match(words({ ...s, later: true }), /no more requests/); assert.match(words({ ...s, later: true, list_missing: true }), /could not be read/);
+});
 scene("another AI can take over, if it starts", (w) => {
   const conf = () => JSON.parse(readFileSync(join(w.root, "home-ann/config.json"), "utf8")); w.th("ann", ["set", "model", "opus"]);
   assert.notEqual(w.th("ann", ["use", "chatgpt"], { TOKENHERO_CODEX: "/usr/bin/false" }).code, 0); assert.equal(conf().model, "opus");
@@ -75,8 +102,8 @@ scene("another AI can take over, if it starts", (w) => {
   assert.notEqual(w.th("ann", ["set", "reserve_pct", "4"]).code, 0);
 });
 test("keys move the slider within its limits, and only Enter decides", () => {
-  const s = { left: 61, can_start: true, jobs: [{ job: 7, project: "a", title: "b", part: "c" }, { job: 8, project: "a", title: "b", part: "c" }], amounts: amounts(61, 10), requests: [] }; let st = { view: "go", i: 0, amount: 51, end: null }; const k = (...n) => { for (const name of n) st = press(st, { name }, s); };
-  k("right", "right", "right", "right", "right", "right", "right"); assert.equal(st.amount, 56); k("down"); assert.match(draw(st, s), /> Job 8/); assert.equal(st.end, null); k("return"); assert.deepEqual(st.end, { do: "run", job: 8, amount: 56 });
+  const s = { left: 61, can_start: true, jobs: [{ job: 7, project: "a", title: "b", part: "c" }, { job: 8, project: "a", title: "b", role: "check", part: "c" }], amounts: amounts(61, 10), requests: [] }; let st = { view: "go", i: 0, amount: 51, end: null }; const k = (...n) => { for (const name of n) st = press(st, { name }, s); };
+  k("right", "right", "right", "right", "right", "right", "right"); assert.equal(st.amount, 56); k("down"); assert.match(draw(st, s), /> Job 8/); assert.equal(st.end, null); k("return"); assert.deepEqual(st.end, { do: "run", job: 8, part: "check", amount: 56 });
   st = { ...st, amount: 1, end: null }; k("left", "left", "return"); assert.deepEqual(st.end, { do: "nothing" }); st = { ...st, end: null }; k("q"); assert.deepEqual(st.end, { do: "leave" });
   const l = { requests: [{ key: "a/b#1", n: 1 }], more_from: 4, jobs: [] }; assert.deepEqual(press({ view: "later", i: 0 }, { name: "return" }, l).end, { do: "keep", key: "a/b#1" }); assert.deepEqual(press({ view: "later", i: 0 }, { name: "m" }, l).end, { do: "more", from: 4 });
 });
