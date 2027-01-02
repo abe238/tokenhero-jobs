@@ -55,8 +55,8 @@ const args = process.argv[2] === "gh" ? process.argv.slice(2) : process.argv.sli
 const OPTIONS = { setup: "agent keep hourly", check: "json", screen: "json text from later job up-to", keep: "off", run: "job up-to part force scheduled", send: "preview", sync: "out" };
 /** A limit with a typo in it must never count as no limit. */
 function optionProblem() {
-  if (cmd === "gh" || !Object.hasOwn(commands, cmd)) return null;
-  const given = args.slice(1).filter((a) => a.startsWith("--")), ok = (OPTIONS[cmd] ?? "").split(" ").map((o) => `--${o}`), odd = given.find((a) => !ok.includes(a)), twice = given.find((a, i) => given.indexOf(a) !== i);
+  if (!Object.hasOwn(OPTIONS, cmd ?? "")) return null;
+  const given = args.slice(1).filter((a) => a.startsWith("--")), ok = OPTIONS[cmd].split(" ").map((o) => `--${o}`), odd = given.find((a) => !ok.includes(a)), twice = given.find((a, i) => given.indexOf(a) !== i);
   return odd ? `"${cmd}" has no option ${odd}. Nothing was started.` : twice ? `${twice} is there twice. Nothing was started.` : null;
 }
 const flag = (n) => args.includes(`--${n}`);
