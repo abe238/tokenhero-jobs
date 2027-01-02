@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Stands in for `claude`. FAKE_AGENT names what it does with the job. Only for tests.
-import { appendFileSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname } from "node:path";
 const out = (o) => console.log(JSON.stringify(o)), a = process.argv;
 const used = Number(process.env.FAKE_USED ?? 50), limits = (u) => out({ type: "rate_limit_event", rate_limit_info: { status: "allowed", isUsingOverage: process.env.FAKE_PAID === "1", unifiedWindows: { seven_day: { utilization: u / 100, resetsAt: Math.floor(Date.now() / 1000) + 3600 * Number(process.env.FAKE_HOURS ?? 5) } } } });
-if (!a.includes("--json-schema")) { limits(used); process.exit(0); }
+if (!a.includes("--json-schema")) { if (process.env.FAKE_BLIND && existsSync(process.env.FAKE_BLIND)) process.exit(1); limits(process.env.FAKE_LATER && existsSync(process.env.FAKE_LATER) ? Number(readFileSync(process.env.FAKE_LATER, "utf8")) : used); process.exit(0); }
 const prompt = readFileSync(0, "utf8"), job = JSON.parse(/```json\n([\s\S]*)\n```/.exec(prompt)[1]), act = process.env.FAKE_AGENT;
 if (process.env.FAKE_COPY) writeFileSync(process.env.FAKE_COPY, readFileSync(process.env.TMPDIR + "/previous.diff"));
 if (process.env.FAKE_SEEN) writeFileSync(process.env.FAKE_SEEN, JSON.stringify({ job, args: a.slice(2), key: process.env.ANTHROPIC_API_KEY ?? null }));
@@ -28,6 +28,7 @@ else if (act === "broken") { writeFileSync("app.js", "syntax error("); test(); }
 else if (act === "blocked") report = { ...report, status: "blocked", plain: "The project needs an answer first.", lesson: "Ask which encoding the export uses." };
 else if (act === "crash") process.exit(3);
 else if (act === "wait") { await new Promise((r) => setTimeout(r, 40000)); }
+else if (act === "quiet") { limits(used); writeFileSync(process.env.FAKE_LATER ?? process.env.FAKE_BLIND, "61"); await new Promise((r) => setTimeout(r, 40000)); }
 else if (act === "short") { out({ type: "rate_limit_event", rate_limit_info: { status: "allowed", unifiedWindows: { seven_day: { utilization: 0.5, resetsAt: Math.floor(Date.now() / 1000) + 18000 }, five_hour: { utilization: 0.81, resetsAt: Math.floor(Date.now() / 1000) + 9000 } } } }); await new Promise((r) => setTimeout(r, 40000)); }
 else if (act === "over-reserve") { limits(91); setTimeout(() => {}, 60000); await new Promise(() => {}); }
 if (process.env.FAKE_PAUSE) writeFileSync(process.env.FAKE_PAUSE, JSON.stringify({ ...JSON.parse(readFileSync(process.env.FAKE_PAUSE, "utf8")), paused: true }));

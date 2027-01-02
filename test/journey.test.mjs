@@ -52,7 +52,7 @@ scene("setup works from its own folder, without a terminal, and leaves a starter
   writeFileSync(join(hero, "config.json"), JSON.stringify({ jobs_repo: "hero/jobs" }));
   symlinkSync(home, join(w.root, "link")); // the same folder under another name must not be taken for a different copy and wiped
   for (const h of [hero, join(w.root, "link", ".tokenhero")]) { const r = spawnSync(process.execPath, [join(app, "bin/tokenhero.mjs"), "setup", "--agent", "claude"], { env: { ...env, TOKENHERO_HOME: h }, encoding: "utf8", input: "" }); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /Ready/); assert.ok(existsSync(join(app, "bin/tokenhero.mjs"))); }
-  assert.match(readFileSync(join(home, ".claude/skills/tokenhero/SKILL.md"), "utf8"), /Shall I start/);
+  assert.match(readFileSync(join(home, ".claude/skills/tokenhero/SKILL.md"), "utf8"), /screen --json/);
   // Setting it up again, as after an update, keeps what they chose
   writeFileSync(join(hero, "config.json"), JSON.stringify({ jobs_repo: "hero/jobs", agent: "codex", reserve_pct: 40 }));
   const again = spawnSync(process.execPath, [join(app, "bin/tokenhero.mjs"), "setup"], { env: { ...env, TOKENHERO_HOME: hero, TOKENHERO_CLAUDE: "/usr/bin/true", TOKENHERO_CODEX: "/usr/bin/true" }, encoding: "utf8", input: "" }); assert.equal(again.status, 0, again.stdout + again.stderr);
