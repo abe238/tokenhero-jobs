@@ -78,7 +78,7 @@ test("what a project made is copied without following its links", () => {
   copyOut(job, "links", join(job, "copied")); assert.ok(lstatSync(join(job, "copied/one")).isSymbolicLink()); assert.ok(!existsSync(join(job, "stolen")));
 });
 test("a file that also has a name outside the job is never copied out", () => {
-  const d = join(job, "names"), other = join(home, "own"); mkdirSync(join(d, "in"), { recursive: true }); writeFileSync(join(d, "in/a"), "a"); linkSync(join(d, "in/a"), join(d, "b"));
+  const d = join(job, "names"), other = join(job, "own"); mkdirSync(join(d, "in"), { recursive: true }); writeFileSync(join(d, "in/a"), "a"); linkSync(join(d, "in/a"), join(d, "b"));
   copyOut(d, "in", join(job, "names-copied"), d); assert.ok(existsSync(join(job, "names-copied/a")), "both names are in the job, so this is fine");
   writeFileSync(other, "mine"); linkSync(other, join(d, "in/c"));
   assert.throws(() => copyOut(d, "in", join(job, "names-stolen"), d), /somewhere else/); assert.ok(!existsSync(join(job, "names-stolen")));
