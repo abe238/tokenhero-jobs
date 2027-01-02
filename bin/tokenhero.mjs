@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } fr
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULTS, ME, VERSION, configProblems, home, loadConfig, saveConfig } from "../lib/config.mjs";
+import { DEFAULTS, ME, VERSION, configProblems, home, loadConfig, saveConfig, savedConfig } from "../lib/config.mjs";
 import { agentWorks, readUsage } from "../lib/usage.mjs";
 import { sandboxProblem } from "../lib/protect.mjs";
 import { decide } from "../lib/decide.mjs";
@@ -64,7 +64,7 @@ const commands = {
     try { run("git", ["--version"]); } catch { throw new Error("Install git first."); }
     run("gh", ["--version"]); try { run("gh", ["auth", "status"]); } catch { throw new Error(SIGN_IN); }
     const has = (b) => agentWorks(b);
-    const agent = value("agent") ?? ["claude", "codex"].find(has);
+    const agent = value("agent") ?? [savedConfig().agent, "claude", "codex"].filter(Boolean).find(has); // whoever sets it up again, as after an update, keeps the agent they chose
     if (!agent) throw new Error("TokenHero needs Claude Code or Codex on this computer, signed in to your plan.");
     const change = { agent, ...(value("keep") ? { reserve_pct: Number(value("keep")) } : {}) };
     const bad = configProblems({ ...loadConfig(), ...change }); if (bad.length) throw new Error(bad.join("; "));
