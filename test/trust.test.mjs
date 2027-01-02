@@ -106,7 +106,7 @@ scene("the team can stop old copies, automatic sending and hourly work for every
 });
 scene("with terms in force, nothing starts before the donor and the project accepted that version", (w) => {
   jobsFile(w, "tokenhero.json", JSON.stringify({ ...JSON.parse(TEAM), terms: "2026-12-30" })); const good = { FAKE_AGENT: "good" }, conf = join(w.root, "home-ann/config.json");
-  assert.match(w.th("ann", ["run", "--job", "7"], good).out, /accept them yourself/); assert.equal(w.job().phase, "open"); assert.match(w.th("ann", ["agree"]).out, /Only a person can accept/); assert.match(w.th("ann", ["agree", "--yes"]).out, /Only a person can accept/);
+  assert.match(w.th("ann", ["run", "--job", "7"], good).out, /accept them yourself/); assert.equal(w.job().phase, "open"); assert.match(w.th("ann", ["agree"]).out, /Only a person can accept/); assert.match(w.th("ann", ["agree"]).out, /Only a person can accept/); assert.match(w.th("ann", ["agree", "--yes"]).out, /no option --yes/);
   const accept = (who, id, version = "2026-12-30") => { const f = join(w.root, `home-${who}/config.json`); mkdirSync(join(w.root, `home-${who}`), { recursive: true }); writeFileSync(f, JSON.stringify({ jobs_repo: "hero/jobs", max_job_minutes: 1, terms: { version, id, at: "2026-12-30T00:00:00Z" } })); };
   accept("ann", 1, "2026-01-01"); assert.match(w.th("ann", ["run", "--job", "7"], good).out, /accept them yourself/); accept("ann", 2); assert.match(w.th("ann", ["run", "--job", "7"], good).out, /accept them yourself/); accept("ann", 1);
   const p = { repo: "maker/app", about: "Greets people", test: "node test/app.test.js", test_paths: ["test/"] }; assert.match(w.th("ann", ["run", "--job", "7"], good).out, /has to accept the terms first/); assert.equal(w.job().phase, "open");
