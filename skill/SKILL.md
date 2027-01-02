@@ -16,6 +16,7 @@ The user pressed a button on a job's page, and that sentence was typed for them.
 2. Run `check`. Say how much of their plan is spare, and when it resets.
 3. Ask: "Shall I start?" Wait for their yes. Anything else is a no.
 4. After the yes, run `run --job 12`. If it says it isn't time yet, tell them when it would be. Use `--force` only if they then say they want it now.
+5. One `run` does one step: build it, or check it. When it ends, run `jobs`. If the same job is still listed, say what the next step is and ask whether to go on. In a practice job one person does all three: the build and two checks.
 
 | The user wants | Run |
 |---|---|

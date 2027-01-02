@@ -20,6 +20,13 @@ scene("from a request to a pull request, with three different people", (w) => {
   assert.match(pr.head, /^ann:tokenhero\/7-/); assert.match(pr.body, /AI disclosure/); assert.ok(!/@someone/.test(pr.body)); assert.equal(w.job().phase, "sent");
   assert.notEqual(w.th("ann", ["send", "7"]).code, 0); assert.equal(w.read().repos["maker/app"].pulls.length, 1);
 });
+scene("someone with Claude alone can finish a practice job, and the two checks use different models", (w) => {
+  const run = (more = {}) => w.th("cy", ["run", "--job", "7"], { FAKE_AGENT: "good", ...more }), models = () => w.job().checks.map((c) => c.model);
+  let r = run(); assert.equal(w.job().phase, "checking", r.out);
+  r = run(); assert.deepEqual(models(), ["sonnet"], r.out); assert.equal(w.job().phase, "checking", "one check is not enough");
+  r = run(); assert.deepEqual(models(), ["sonnet", "opus"], r.out); assert.equal(w.job().phase, "ready");
+  assert.equal(JSON.parse(readFileSync(join(w.root, "home-cy", "config.json"), "utf8")).model, undefined, "their own choice stays");
+}, ["request", "approved", "practice"]);
 scene("a branch changed after the checks can't be sent", (w) => {
   w.th("ann", ["run", "--job", "7"], { FAKE_AGENT: "good" }); w.th("bob", ["run", "--job", "7"]); w.th("cy", ["run", "--job", "7"]); const b = w.job().build;
   spawnSync("git", ["-C", join(w.root, "ann/app.git"), "update-ref", `refs/heads/${b.branch}`, b.base]); const r = w.th("ann", ["send", "7"]); assert.match(r.out, /changed after it was checked/); assert.equal(w.read().repos["maker/app"].pulls.length, 0);
@@ -50,6 +57,8 @@ scene("setup works from its own folder, without a terminal, and leaves a starter
   writeFileSync(join(hero, "config.json"), JSON.stringify({ jobs_repo: "hero/jobs", agent: "codex", reserve_pct: 40 }));
   const again = spawnSync(process.execPath, [join(app, "bin/tokenhero.mjs"), "setup"], { env: { ...env, TOKENHERO_HOME: hero, TOKENHERO_CLAUDE: "/usr/bin/true", TOKENHERO_CODEX: "/usr/bin/true" }, encoding: "utf8", input: "" }); assert.equal(again.status, 0, again.stdout + again.stderr);
   assert.deepEqual(JSON.parse(readFileSync(join(hero, "config.json"), "utf8")), { jobs_repo: "hero/jobs", agent: "codex", reserve_pct: 40 });
+  writeFileSync(join(hero, "config.json"), JSON.stringify({ jobs_repo: "hero/jobs", agent: "codex", model: "gpt-x" })); // another agent can't use this one's model
+  spawnSync(process.execPath, [join(app, "bin/tokenhero.mjs"), "setup", "--agent", "claude"], { env: { ...env, TOKENHERO_HOME: hero }, encoding: "utf8", input: "" }); assert.deepEqual(JSON.parse(readFileSync(join(hero, "config.json"), "utf8")), { jobs_repo: "hero/jobs", agent: "claude", model: null });
   const r = spawnSync(join(hero, "bin/tokenhero"), ["--version"], { env, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /^\d/);
 });
 scene("someone who is not signed in to GitHub is told how, in one sentence", (w) => {

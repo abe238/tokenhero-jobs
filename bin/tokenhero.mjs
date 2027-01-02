@@ -66,7 +66,7 @@ const commands = {
     const has = (b) => agentWorks(b);
     const agent = value("agent") ?? [savedConfig().agent, "claude", "codex"].filter(Boolean).find(has); // whoever sets it up again, as after an update, keeps the agent they chose
     if (!agent) throw new Error("TokenHero needs Claude Code or Codex on this computer, signed in to your plan.");
-    const change = { agent, ...(value("keep") ? { reserve_pct: Number(value("keep")) } : {}) };
+    const change = { agent, ...(savedConfig().agent && savedConfig().agent !== agent ? { model: null } : {}), ...(value("keep") ? { reserve_pct: Number(value("keep")) } : {}) };
     const bad = configProblems({ ...loadConfig(), ...change }); if (bad.length) throw new Error(bad.join("; "));
     saveConfig(change); breaker.good(); const script = install(), c = cfg();
     const hourly = flag("hourly") && context(c, out).rules.hourly; if (flag("hourly") && !hourly) out(HOURLY_OFF); if (hourly) scheduleOn(script);
