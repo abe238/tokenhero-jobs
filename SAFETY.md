@@ -24,6 +24,7 @@ Everything in a job was written by a stranger: the request, the issue, the code,
 - **Only donors the team knows count,** by GitHub's number for the account, and each holds one job at a time.
 - **You approve every pull request** before it goes out, and sending on its own is switched off for everyone for now. `send 12 --preview` shows you the text and the whole change.
 - **It uses your plan, not your money.** API keys are not passed to your agent. If your plan's use can't be read, nothing starts, and a run stops as soon as your plan says it charges for extra use. If you turned that on with your provider, the request already under way at that moment could still cost something.
+- **You say how much and when.** Nothing starts without your go. A step stops at the amount you picked, and at least 5% of the plan always stays. `stop` or Ctrl+C ends a step within seconds while your agent works, and the job is free for others again. While the project's own tests run, `stop` waits for them.
 - **It stops when TokenHero stops.** If TokenHero crashes or you force it to quit, the agent it started is ended within seconds, so it doesn't go on using your plan.
 
 The rules are in [`lib/protect.mjs`](lib/protect.mjs). [`test/sandbox.test.mjs`](test/sandbox.test.mjs) and [`test/trust.test.mjs`](test/trust.test.mjs) try to break them.
@@ -32,13 +33,14 @@ The rules are in [`lib/protect.mjs`](lib/protect.mjs). [`test/sandbox.test.mjs`]
 
 - **A harmful library.** If a change adds one, its install code runs on the builder's and the checkers' computers, inside the sandbox. A library can also turn bad in a later version. Nobody here can promise that one is safe, which is why the maintainer decides.
 - **Harmful code in an ordinary file.** No rule recognizes every bad line. The checkers, the project's tests and above all the maintainer are the defense. New imports, network calls and started programs are pointed out in the pull request, by a simple search that can miss some.
-- What you keep is not a hard limit. Your agent reports its use after each step, so a job can go a little past it before it is stopped.
+- What you keep is not a hard limit. Your agent's use is read about once a minute, so a job can go a little past the amount before it is stopped. If it can't be read for about five minutes, the job stops.
 - The agent's own sandbox comes from Claude Code or Codex. Anthropic says plainly that theirs is [not a full security boundary](https://code.claude.com/docs/en/sandboxing). For more distance, use a separate user account or a virtual machine.
 - On a Mac, programs in the sandbox can read system files outside your home folder. On Linux they see only the programs of the system and a few settings those need. On both they can read tools inside your home folder, such as `~/.local/bin`. Don't keep keys in scripts there.
 - A project's setup can send as well as fetch at the package sites. It has nothing of yours to send except what the line above says.
 - The search for keys knows common shapes only. A password without one goes unnoticed, so read the change before you send it.
 - The test that runs before and after shows that the new test notices the change. A project's own code could cheat it, and it never proves that a fix is right.
 - A program from a project could end the shell that cleans up after it and keep running. It stays inside the sandbox until you log out.
+- When nothing can start, or you ask for more requests, TokenHero reads the public list on tokenhero.org. As with any page you open, that site sees your internet address. Nothing about you or your plan is sent. What you ask it to keep ready is saved on your computer only.
 - To see whether you are using your agent and how much usage is left, TokenHero looks at the times of its session files. For Codex it also reads the folder name at the start of recent files and the usage figures in the newest one. It doesn't send those anywhere. When a job stops early, its public page says only that TokenHero paused or could not finish. You alone see why.
 - Codex keeps its own log of each job in its usual folder. TokenHero's `remove` does not delete that.
 - The branch with the fix, your GitHub name, the model and the number of tokens are public. So are the name and email your git uses, as in any commit you make.

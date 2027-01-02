@@ -29,6 +29,7 @@ else if (act === "blocked") report = { ...report, status: "blocked", plain: "The
 else if (act === "crash") process.exit(3);
 else if (act === "wait") { await new Promise((r) => setTimeout(r, 40000)); }
 else if (act === "quiet") { limits(used); writeFileSync(process.env.FAKE_LATER ?? process.env.FAKE_BLIND, "61"); await new Promise((r) => setTimeout(r, 40000)); }
+else if (act === "fresh") { process.env.FAKE_HOURS = "167"; limits(1); await new Promise((r) => setTimeout(r, 40000)); }
 else if (act === "short") { out({ type: "rate_limit_event", rate_limit_info: { status: "allowed", unifiedWindows: { seven_day: { utilization: 0.5, resetsAt: Math.floor(Date.now() / 1000) + 18000 }, five_hour: { utilization: 0.81, resetsAt: Math.floor(Date.now() / 1000) + 9000 } } } }); await new Promise((r) => setTimeout(r, 40000)); }
 else if (act === "over-reserve") { limits(91); setTimeout(() => {}, 60000); await new Promise(() => {}); }
 if (process.env.FAKE_PAUSE) writeFileSync(process.env.FAKE_PAUSE, JSON.stringify({ ...JSON.parse(readFileSync(process.env.FAKE_PAUSE, "utf8")), paused: true }));
