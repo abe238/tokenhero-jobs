@@ -98,7 +98,7 @@ const commands = {
     const hourly = flag("hourly") && context(c, out).rules.hourly; if (flag("hourly") && !hourly) out(HOURLY_OFF); if (hourly) scheduleOn(script);
     const ctx = context(c, out); if (!accepted(ctx)) { if (process.stdin.isTTY && process.stdout.isTTY) await agree(ctx, out); else out(NOT_ACCEPTED); }
     const no = sandboxProblem(c.agent); if (no) return out(`TokenHero is set up. ${no}`);
-    out(`Ready. Your ${agent === "claude" ? "Claude Code" : "Codex"} will do the work, and it stops when ${c.reserve_pct}% of your plan is left.`);
+    out(`Ready. Your ${agent === "claude" ? "Claude Code" : "Codex"} will do the work. Each time, you say how much a step can use. It is read about once a minute, so a step can go a little past that.`);
     out(scheduled() ? "It looks every hour whether your reset is close. Nothing else runs in between." : "Nothing runs on its own.");
     out(c.send === "ask" ? "You approve every pull request before it goes out." : "Pull requests go out once other people's agents have checked them.");
     out(`From now on, tell your agent "work on TokenHero", or run: ${ME} check`);
