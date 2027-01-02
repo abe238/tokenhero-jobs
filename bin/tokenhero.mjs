@@ -65,9 +65,9 @@ const commands = {
     run("gh", ["--version"]); try { run("gh", ["auth", "status"]); } catch { throw new Error(SIGN_IN); }
     const has = (b) => agentWorks(b);
     const chosen = savedConfig().agent, agent = value("agent") ?? chosen ?? ["claude", "codex"].find(has); // whoever sets it up again, as after an update, keeps the agent they chose
-    if (agent === chosen && ["claude", "codex"].includes(chosen) && !has(chosen)) throw new Error(`You chose ${chosen === "claude" ? "Claude Code" : "Codex"}, and it does not start on this computer. Install it again, or choose the other one: ${ME} setup --agent ${chosen === "claude" ? "codex" : "claude"}`);
+    if (["claude", "codex"].includes(agent) && !has(agent)) throw new Error(`You chose ${agent === "claude" ? "Claude Code" : "Codex"}, and it does not start on this computer. Nothing was changed. Install it${agent === chosen ? " again" : ""}, or choose the other one: ${ME} setup --agent ${agent === "claude" ? "codex" : "claude"}`);
     if (!agent) throw new Error("TokenHero needs Claude Code or Codex on this computer, signed in to your plan.");
-    const change = { agent, ...(chosen && chosen !== agent ? { model: null } : {}), ...(value("keep") ? { reserve_pct: Number(value("keep")) } : {}) };
+    const change = { agent, ...(loadConfig().agent !== agent ? { model: null } : {}), ...(value("keep") ? { reserve_pct: Number(value("keep")) } : {}) };
     const bad = configProblems({ ...loadConfig(), ...change }); if (bad.length) throw new Error(bad.join("; "));
     saveConfig(change); breaker.good(); const script = install(), c = cfg();
     const hourly = flag("hourly") && context(c, out).rules.hourly; if (flag("hourly") && !hourly) out(HOURLY_OFF); if (hourly) scheduleOn(script);

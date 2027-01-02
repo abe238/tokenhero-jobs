@@ -103,3 +103,12 @@ test("the agents get no keys and no way out of their sandbox", () => {
   const s = JSON.parse(guardAgent({ agent: "claude", args: [], repo, tmp: job }).args.at(-1)); assert.equal(s.sandbox.allowUnsandboxedCommands, false); assert.equal(s.sandbox.failIfUnavailable, true);
   delete process.env.TH_CANARY_TOKEN; delete process.env.ANTHROPIC_API_KEY;
 });
+
+test("a home folder in an unusual place stays closed, and so does a tool folder that leads to private files", mac, () => {
+  const odd = realpathSync(mkdtempSync(join(tmpdir(), "th-odd-"))), mine = join(odd, "me"), work = join(odd, "job/repo"); for (const d of [join(mine, ".cargo"), join(mine, "Documents"), join(mine, ".pyenv/versions"), work]) mkdirSync(d, { recursive: true });
+  symlinkSync(join(mine, "Documents"), join(mine, ".cargo/bin"));
+  const script = `import { guardCommand, rules } from ${JSON.stringify(new URL("../lib/protect.mjs", import.meta.url).href)}; const g = guardCommand("true", ${JSON.stringify(work)}); process.stdout.write(g.args[1]);`;
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], { env: { ...process.env, HOME: mine }, encoding: "utf8" }), box = JSON.parse(r.stdout); rmSync(odd, { recursive: true, force: true });
+  assert.ok(box.closed.includes(mine), "the program that starts the sandbox is told which home to close"); assert.ok(rules(box).split("\n").some((l) => l.startsWith("(deny file-read* file-map") && l.includes(`(subpath "${mine}")`)));
+  assert.deepEqual(box.read, [join(mine, ".pyenv/versions")], "the folder that leads to documents is left out");
+});
